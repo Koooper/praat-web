@@ -35,19 +35,8 @@ function soundEdit(cmd){
   if(!/\.wav$/i.test(o.name))o.name=unique(stem(o.name)+'.wav',o)
   if(cmd==='cut'||cmd==='paste')view={start:0,end:o.duration,a:a/rate,b:(a+(cmd==='paste'?clipboard.channels[0].length:0))/rate}
  }
- stop();o.revision=(o.revision||0)+1;o.tracks=null;o.request=(o.request||0)+1
+ stop();o.revision=(o.revision||0)+1;o.fastTrack=null;o.tracks=null;o.request=(o.request||0)+1
  refreshSound();list();message('Sound updated in memory. Use Save to export a 16-bit WAV.')
-}
-function shortcuts(e){
- if(front!=='editor')return false
- if(grid&&e.ctrlKey&&e.code==='Space'){window.gridKey('ipa');return true}
- if(e.target.matches('input,textarea,select,[contenteditable]'))return false
- if(e.ctrlKey||e.metaKey){
-  const key=e.key.toLowerCase(),cmd={x:'cut',c:'copy',v:'paste',z:e.shiftKey?'redo':'undo',y:'redo'}[key]
-  if(cmd){if(grid&&['undo','redo'].includes(cmd))$('grid').querySelector('[data-act='+cmd+']').click();else soundEdit(cmd);return true}
- }
- if(grid&&e.altKey&&e.key.startsWith('Arrow'))return gridKey({ArrowLeft:'previous',ArrowRight:'next',ArrowUp:'up',ArrowDown:'down'}[e.key])
- return false
 }
 function addGridTier(type){
  const name=prompt('Tier name','words');if(!name)return

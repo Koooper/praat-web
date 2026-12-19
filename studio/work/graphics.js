@@ -111,7 +111,7 @@ function graphUI(ctx){
   const box=surface.getBoundingClientRect(),v=ctx.view()
   return v.start+clamp(((e.clientX-box.left)*1000/box.width-65)/911,0,1)*(v.end-v.start)
  }
- surface.onpointerdown=e=>{if(!ctx.sound())return;surface.setPointerCapture(e.pointerId);anchor=mouse(e);ctx.select(anchor,anchor)}
+ surface.onpointerdown=e=>{if(e.button!==0||!ctx.sound())return;surface.setPointerCapture(e.pointerId);anchor=mouse(e);ctx.select(anchor,anchor)}
  surface.onpointermove=e=>{
   const s=ctx.sound();if(!s)return
   const t=mouse(e)

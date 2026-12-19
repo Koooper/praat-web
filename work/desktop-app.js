@@ -106,8 +106,12 @@ $('tracks').onclick=tracks
 $('measure').onclick=async()=>{
  if(!sound)return message('Select a sound first.')
  const {a,b}=view,point=a===b,t=point?a:(a+b)/2
+ const ft=sound.fastTrack?.active?sound.fastTrack:null
+ if(ft&&(a<ft.options.start||b>ft.options.end))return message('Measure within the FastTrack interval or switch to standard Burg from Formant.',true)
+ const inputs=[sound]
+ if(ft)inputs.push({name:'.fasttrack.Formant',bytes:ft.binary})
  const param=k=>Number($('analysis').querySelector('[data-k='+k+']').value)
- const r=await run(`s = selected("Sound")
+ const r=await runJob(`s = selected("Sound")
 rms = Get root-mean-square: ${a}, ${b}
 To Pitch: ${param('step')}, ${param('floor')}, ${param('ceiling')}
 p = ${point?'Get value at time: '+t+', "Hertz", "Linear"':'Get mean: '+a+', '+b+', "Hertz"'}
@@ -115,17 +119,18 @@ selectObject: s
 To Intensity: ${param('floor')}, 0, "yes"
 i = ${point?'Get value at time: '+t+', "Cubic"':'Get mean: '+a+', '+b+', "energy"'}
 selectObject: s
-To Formant (burg): 0, ${param('nform')}, ${param('maxform')}, ${param('window')}, 50
+${ft?'Read from file: "/in/.fasttrack.Formant"':`To Formant (burg): 0, ${param('nform')}, ${param('maxform')}, ${param('window')}, 50`}
 writeInfoLine: "${point?'Cursor':'Interval'} · ${a.toFixed(4)}–${b.toFixed(4)} s"
 appendInfoLine: "F0 (Hz)  ", fixed$ (p, 2)
 appendInfoLine: "Intensity (dB)  ", fixed$ (i, 2)
 if ${point?0:1}
  appendInfoLine: "RMS (Pa)  ", fixed$ (rms, 5)
 endif
-for n from 1 to 3
+appendInfoLine: "${ft?`FastTrack · ${ft.cutoff} Hz`:'Burg'}"
+for n from 1 to ${ft?.options.count||3}
  f = ${point?'Get value at time: n, '+t+', "Hertz", "Linear"':'Get mean: n, '+a+', '+b+', "Hertz"'}
  appendInfoLine: "F", n, " (Hz)  ", fixed$ (f, 2)
-endfor`)
+endfor`,[sound],inputs)
  showInfo(point?'Cursor':'Interval means',r.info)
 }
 function updateView(){

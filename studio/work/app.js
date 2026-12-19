@@ -143,6 +143,7 @@ function updateView(){
 }
 function viewport(start,size){
  if(!sound)return
+ previousView={...view}
  const d=sound.duration;size=Math.min(d,Math.max(.0005,size))
  view.start=Math.max(0,Math.min(d-size,start));view.end=view.start+size;updateView()
 }
@@ -164,10 +165,7 @@ async function play(visible=false){
  function tick(){if(source!==node)return;graph.needle(a+audio.currentTime-when);requestAnimationFrame(tick)}tick()
 }
 $('play').onclick=()=>play();$('visible').onclick=()=>play(true)
-document.addEventListener('keydown',e=>{
- if(e.code==='Space'&&!e.target.matches('textarea,input,select,button,[contenteditable]')){e.preventDefault();play()}
- if(e.key==='Escape')stop()
-})
+
 function wav(channels,rate){
  const count=channels.length,len=channels[0].length,size=len*count*2,b=new Uint8Array(44+size),v=new DataView(b.buffer)
  b.set(encode('RIFF'));b.set(encode('WAVEfmt '),8);b.set(encode('data'),36)
@@ -326,6 +324,112 @@ function demo(){
  }
  return make('Vowels.wav',wav([x],rate)).then(o=>activate(o))
 }
+let clipboard=null
+function soundEdit(cmd){
+ const o=sound;if(!o)return message('Select a sound first.')
+ const rate=o.buffer.sampleRate,channels=o.buffer.numberOfChannels,a=Math.round(view.a*rate),b=Math.round(view.b*rate)
+ const x=Array.from({length:channels},(_,i)=>o.buffer.getChannelData(i))
+ if(['copy','cut','silence'].includes(cmd)&&b<=a)return message('First select part of the sound.')
+ if(cmd==='copy'||cmd==='cut'){
+  clipboard={rate,channels:x.map(c=>c.slice(a,b))}
+  if(cmd==='copy')return message('Copied '+(b-a)+' samples per channel.')
+  if(b-a===x[0].length)return message('A sound cannot be empty.')
+ }
+ if(cmd==='paste'&&(!clipboard||clipboard.rate!==rate||clipboard.channels.length!==channels))return message('Copy audio with the same channel count and sampling frequency first.')
+ if(grid&&['cut','paste'].includes(cmd))return message('Open the Sound alone before changing its duration. The TextGrid would lose alignment.')
+ const snapshot=()=>({name:o.name,bytes:o.bytes,buffer:o.buffer,duration:o.duration,view:{...view}})
+ const past=o.past??=[],future=o.future??=[]
+ if(cmd==='undo'||cmd==='redo'){
+  const stack=cmd==='undo'?past:future
+  if(!stack.length)return message('Nothing to '+cmd+'.')
+  ;(cmd==='undo'?future:past).push(snapshot())
+  const {view:v,...state}=stack.pop();Object.assign(o,state);view=v
+ }else{
+  const data=x.map((c,i)=>{
+   if(cmd==='silence'||cmd==='reverse'){
+    let d=c.slice(),part=b>a?d.subarray(a,b):d
+    if(cmd==='silence')part.fill(0);else part.reverse()
+    return d
+   }
+   let inserted=cmd==='paste'?clipboard.channels[i]:new Float32Array(0)
+   let d=new Float32Array(c.length+inserted.length-(b-a));d.set(c.subarray(0,a));d.set(inserted,a);d.set(c.subarray(b),a+inserted.length);return d
+  })
+  past.push(snapshot());if(past.length>12)past.shift();future.length=0
+  const buf=new AudioBuffer({numberOfChannels:channels,length:data[0].length,sampleRate:rate})
+  data.forEach((c,i)=>buf.copyToChannel(c,i))
+  o.buffer=buf;o.bytes=wav(data,rate);o.duration=buf.duration
+  if(!/\.wav$/i.test(o.name))o.name=unique(stem(o.name)+'.wav',o)
+  if(cmd==='cut'||cmd==='paste')view={start:0,end:o.duration,a:a/rate,b:(a+(cmd==='paste'?clipboard.channels[0].length:0))/rate}
+ }
+ stop();o.revision=(o.revision||0)+1;o.fastTrack=null;o.tracks=null;o.request=(o.request||0)+1
+ refreshSound();list();message('Sound updated in memory. Use Save to export a 16-bit WAV.')
+}
+
+let previousView=null,shortcutProfile='Modern'
+try{shortcutProfile=localStorage.praatStudioKeys||shortcutProfile}catch{}
+function scrollShortcut(k){const span=view.end-view.start;viewport(view.start+k*span*.8,span)}
+function backShortcut(){if(previousView){const v=previousView;viewport(v.start,v.end-v.start)}}
+const shortcutCommands=[]
+function addShortcut(id,label,scope,praat,modern,run,inText=false,when){shortcutCommands.push({id,label,scope,defaults:{Praat:praat,Modern:modern},run,inText,when})}
+for(const [id,label,praat,modern,run,when] of [
+ ['play','Play or stop','Tab','Space',()=>play()],
+ ['playWindow','Play window','Shift+Tab','Shift+Space',()=>play(true)],
+ ['all','Show all','Ctrl+A','Home',()=>$('all').click()],
+ ['zoomIn','Zoom in','Ctrl+I','Ctrl+=',()=>$('plus').click()],
+ ['zoomOut','Zoom out','Ctrl+O','Ctrl+-',()=>$('minus').click()],
+ ['zoomSelection','Zoom to selection','Ctrl+N','Z',()=>$('zoom').click()],
+ ['zoomBack','Zoom back','Ctrl+B','Shift+Z',backShortcut],
+ ['cursor','Get cursor','F6','C',()=>showInfo('Cursor',String((view.a+view.b)/2))],
+ ['pageBack','Scroll page back','PageUp','PageUp',()=>scrollShortcut(-1)],
+ ['pageForward','Scroll page forward','PageDown','PageDown',()=>scrollShortcut(1)],
+ ['gridAdd','Add boundary or point','Enter','Enter',()=>window.gridKey('add'),()=>!!grid],
+ ['gridDelete','Remove boundary or point','Alt+Backspace','Delete',()=>window.gridKey('delete'),()=>!!grid],
+ ['measure','Measure selection','F5','M',()=>$('measure').click()],
+ ['draw','Draw visible sound','Ctrl+P','Ctrl+P',()=>tab('picture')]
+])addShortcut(id,label,'editor',praat,modern,run,false,when)
+for(const [id,label,key,run,inText,when] of [
+ ...['undo','redo','cut','copy','paste'].map((c,i)=>[c,c[0].toUpperCase()+c.slice(1),['Ctrl+Z','Ctrl+Y','Ctrl+X','Ctrl+C','Ctrl+V'][i],()=>{if(grid&&['undo','redo'].includes(c))$('grid').querySelector('[data-act='+c+']').click();else soundEdit(c)}]),
+ ['redoShift','Redo (alternate)','Ctrl+Shift+Z',()=>{if(grid)$('grid').querySelector('[data-act=redo]').click();else soundEdit('redo')}],
+ ['gridPrevious','Previous interval','Alt+ArrowLeft',()=>window.gridKey('previous'),false,()=>!!grid],
+ ['gridNext','Next interval','Alt+ArrowRight',()=>window.gridKey('next'),false,()=>!!grid],
+ ['gridUp','Previous tier','Alt+ArrowUp',()=>window.gridKey('up'),false,()=>!!grid],
+ ['gridDown','Next tier','Alt+ArrowDown',()=>window.gridKey('down'),false,()=>!!grid],
+ ['ipa','IPA keyboard','Ctrl+Space',()=>window.gridKey('ipa'),true,()=>!!grid]
+])addShortcut(id,label,'editor',key,key,run,inText,when)
+addShortcut('open','Open files','objects','Ctrl+O','Ctrl+O',()=>$('open').click())
+addShortcut('selectAll','Select all objects','objects','Ctrl+A','Ctrl+A',()=>{selected=new Set(objects.map(o=>o.id));focus=focus||objects[0];list()})
+addShortcut('removeObject','Remove objects','objects','Delete','Delete',()=>$('remove').click())
+addShortcut('runScript','Run script','script','Ctrl+R','Ctrl+R',()=>execute(false),true)
+addShortcut('saveScript','Save script','script','Ctrl+S','Ctrl+S',()=>$('saveScript').click(),true)
+addShortcut('saveSession','Save session','global','Ctrl+Shift+S','Ctrl+Shift+S',()=>$('project').click())
+addShortcut('stop','Stop audio','global','Escape','Escape',stop,true)
+addShortcut('openEditor','Open files','editor','','Ctrl+O',()=>$('open').click())
+const shortcutManager=createShortcutManager(shortcutCommands,{
+ profile:()=>shortcutProfile,
+ scopes:(target,mouse)=>{
+  if(target.closest?.('dialog'))return []
+  if(target.closest?.('aside'))return ['global','objects']
+  if(target.closest?.('#script'))return ['global','script']
+  return ['global','editor']
+ },
+ onChange:()=>updateShortcutHint()
+})
+function updateShortcutHint(){
+ $('time').parentElement.querySelector('small').textContent='Drag to select · '+(shortcutManager.binding('play')||'Unassigned')+' to play'
+}
+const shortcutDialog=document.createElement('dialog'),shortcutBody=document.createElement('div'),shortcutProfileSelect=document.createElement('select')
+shortcutDialog.id='shortcutDialog';shortcutDialog.style.cssText='max-width:min(850px,95vw);max-height:85vh;overflow:auto;color:inherit;background:white'
+const shortcutTitle=document.createElement('h2');shortcutTitle.textContent='Keyboard and mouse shortcuts'
+const shortcutClose=document.createElement('button');shortcutClose.textContent='Close';shortcutClose.onclick=()=>{shortcutManager.cancel();shortcutDialog.close()}
+for(const p of ['Praat','Modern'])shortcutProfileSelect.add(new Option(p,p))
+shortcutProfileSelect.value=shortcutProfile
+shortcutProfileSelect.onchange=()=>{shortcutProfile=shortcutProfileSelect.value;try{localStorage.praatStudioKeys=shortcutProfile}catch{};shortcutManager.render();updateShortcutHint()}
+shortcutDialog.append(shortcutTitle,shortcutProfileSelect,shortcutBody,shortcutClose);document.body.append(shortcutDialog)
+shortcutDialog.addEventListener('cancel',()=>shortcutManager.cancel())
+const shortcutButton=document.createElement('button');shortcutButton.textContent='Shortcuts';shortcutButton.onclick=()=>{shortcutManager.show(shortcutBody);shortcutDialog.showModal()}
+document.querySelector('header .row:last-child').append(shortcutButton)
+shortcutManager.show(shortcutBody);updateShortcutHint()
+
 $('example').onclick=demo
 boot();list();demo()
 })()

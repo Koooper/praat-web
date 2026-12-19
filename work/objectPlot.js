@@ -1,8 +1,20 @@
 (function () {
+    const types={Pitch:['pitch_hz','Get value at time: t, "Hertz", "Linear"'],Intensity:['intensity_db','Get value at time: t, "Cubic"'],Harmonicity:['hnr_db','Get value at time: t, "Cubic"'],Formant:['F1_hz','Get value at time: 1, t, "Hertz", "Linear"']};
+  async function samplePictureObject(ctx,obj){
+    let rows=[],cols=[];
+    const c=types[obj.type],points=obj.type==="PointProcess";
+      let script;
+      if(points){cols=['time_s'];script='count = Get number of points\nwriteInfoLine: "DATA"\nfor n from 1 to count\n t = Get time from index: n\n appendInfoLine: "D ", t\nendfor'}
+      else {cols=['time_s',c[0]];let extra='';if(obj.type==='Formant'){cols.push('F2_hz','F3_hz');extra='\n w = Get value at time: 2, t, "Hertz", "Linear"\n x = Get value at time: 3, t, "Hertz", "Linear"'}script=`start = Get start time\nend = Get end time\nwriteInfoLine: "DATA"\nfor n from 0 to 500\n t = start + (end - start) * n / 500\n v = ${c[1]}${extra}\n appendInfoLine: "D ", t, " ", v${extra?', " ", w, " ", x':''}\nendfor`}
+
+        const result=await ctx.query(obj,script);
+        for(const line of result.info.split(/\r?\n/)){const p=line.trim().split(/\s+/);if(p[0]==='D'&&p.length>cols.length){const row=p.slice(1,cols.length+1).map(Number);if(Number.isFinite(row[0]))rows.push(row)}}
+    return {rows,cols};
+  }
+  window.samplePictureObject=samplePictureObject;
   window.objectPlot = function (root, ctx) {
     root.innerHTML = `<style>.op{display:grid;gap:8px;font:14px system-ui;color:#234c4b}.op svg{width:100%;height:300px;background:#fffef9;border:1px solid #cadbd5}.op button{font:inherit;padding:6px;border:1px solid #a9c3bd;border-radius:5px;background:#176f6a;color:white}.op table{border-collapse:collapse;font-size:12px}.op td,.op th{padding:3px 8px;border-bottom:1px solid #dce8e3;text-align:right}.op .scroll{max-height:200px;overflow:auto}</style><div class="op"><strong data-title>Object data</strong><div><button data-svg disabled>Export SVG</button> <button data-tsv disabled>Export TSV</button></div><svg viewBox="0 0 900 300" role="img" aria-label="Analysis plot"></svg><output>Select an analysis object.</output><div class="scroll"><table></table></div></div>`;
     const q = s => root.querySelector(s); let rows=[], cols=[], graph='', generation=0;
-    const types={Pitch:['pitch_hz','Get value at time: t, "Hertz", "Linear"'],Intensity:['intensity_db','Get value at time: t, "Cubic"'],Harmonicity:['hnr_db','Get value at time: t, "Cubic"'],Formant:['F1_hz','Get value at time: 1, t, "Hertz", "Linear"']};
     q('[data-svg]').onclick=()=>ctx.download('object-plot.svg',new Blob([`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300">${graph}</svg>`],{type:'image/svg+xml'}));
     q('[data-tsv]').onclick=()=>ctx.download('object-data.tsv',new Blob([cols.join('\t')+'\n'+rows.map(r=>r.map(v=>Number.isFinite(v)?v:'').join('\t')).join('\n')],{type:'text/tab-separated-values'}));
     return async function refresh(obj) {
@@ -12,12 +24,9 @@
       const c=types[obj.type], points=obj.type==='PointProcess';
       if(!c&&!points){q('output').textContent='Plotting is not available for this object type.';return}
       q('output').textContent='Reading object data…';
-      let script;
-      if(points){cols=['time_s'];script='count = Get number of points\nwriteInfoLine: "DATA"\nfor n from 1 to count\n t = Get time from index: n\n appendInfoLine: "D ", t\nendfor'}
-      else {cols=['time_s',c[0]];let extra='';if(obj.type==='Formant'){cols.push('F2_hz','F3_hz');extra='\n w = Get value at time: 2, t, "Hertz", "Linear"\n x = Get value at time: 3, t, "Hertz", "Linear"'}script=`start = Get start time\nend = Get end time\nwriteInfoLine: "DATA"\nfor n from 0 to 500\n t = start + (end - start) * n / 500\n v = ${c[1]}${extra}\n appendInfoLine: "D ", t, " ", v${extra?', " ", w, " ", x':''}\nendfor`}
       try {
-        const result=await ctx.query(obj,script);if(token!==generation)return;
-        for(const line of result.info.split(/\r?\n/)){const p=line.trim().split(/\s+/);if(p[0]==='D'&&p.length>cols.length){const row=p.slice(1,cols.length+1).map(Number);if(Number.isFinite(row[0]))rows.push(row)}}
+        const data=await samplePictureObject(ctx,obj);if(token!==generation)return;
+        rows=data.rows;cols=data.cols;
         if(!rows.length){q('output').textContent='This object contains no data to display.';return}
         const minX=rows[0][0],maxX=rows.at(-1)[0]||minX+1;let values=points?[0,1]:rows.flatMap(r=>r.slice(1).filter(Number.isFinite));
         if(!values.length){q('output').textContent='No defined values in this object.';q('[data-tsv]').disabled=false;return}

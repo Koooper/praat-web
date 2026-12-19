@@ -8,6 +8,7 @@ function button(text,fn){let n=el('button','',text);n.onclick=fn;return n}
 function mount(parent,...kids){parent.append(...kids);return parent}
 function dismiss(){popup?.remove();popup=null}
 function bring(id){
+ if(front==='prefs'&&id!=='prefs')shortcutManager.cancel()
  let w=wins[id];if(!w)return
  wins[front]?.classList.remove('front');front=id;w.hidden=false;w.classList.add('front');w.style.zIndex=++z
  detached.get(id)?.focus()
@@ -23,7 +24,7 @@ function popout(id){
  if(!p)return message('Allow pop-up windows to detach this window.')
  let d=p.document;d.title=w.querySelector('strong').textContent
  for(const style of document.querySelectorAll('style'))d.head.append(style.cloneNode(true))
- d.body.className='detached';detached.set(id,p);d.body.append(w);d.addEventListener('keydown',keys,true);d.addEventListener('pointerdown',outside,true)
+ d.body.className='detached';detached.set(id,p);d.body.append(w);shortcutManager.attach(d);d.addEventListener('pointerdown',outside,true)
  const back=button('Dock',()=>reattach(id));back.style.cssText='position:fixed;right:0;bottom:0;z-index:9000';d.body.append(back)
  p.onbeforeunload=()=>{detached.delete(id);document.body.append(w);bring(id)}
 }
@@ -65,7 +66,7 @@ function chooseTab(id){
  if(id==='annotation')refreshGrid()
  bring(id)
 }
-const pictureDesk=pictureUI(page,ctx,()=>{
+const pictureDesk=pictureUI(page,{...ctx,selectedObjects:()=>objects.filter(o=>selected.has(o.id))},()=>{
  const root=plotMode==='inspect'?($('extra').hidden?$('plot'):$('extra')):plotMode==='spectrum'?$('spectrum'):null
  if(root)return [...root.querySelectorAll('svg')].find(s=>s.querySelector('path,polyline,image,circle,rect'))||null
  if(!sound&&!grid)return null
@@ -106,37 +107,50 @@ const prefs=wins.prefs.querySelector('.body>div')
 const profileSelect=el('select');profileSelect.id='keyboardProfile'
 for(let v of ['Praat','Modern'])profileSelect.add(new Option(v,v))
 profileSelect.value=profile
-function updateHints(){$('time').parentElement.querySelector('small').textContent='Drag to select · '+(profile==='Modern'?'Space':'Tab')+' to play'}
-updateHints()
 const bindings=[
  ['Play or stop','Tab','Space',()=>play()],['Play window','Shift+Tab','Shift+Space',()=>play(true)],['Show all','Ctrl+A','Home',tap('all')],['Zoom in','Ctrl+I','Ctrl+=',tap('plus')],['Zoom out','Ctrl+O','Ctrl+-',tap('minus')],['Zoom to selection','Ctrl+N','Z',tap('zoom')],['Zoom back','Ctrl+B','Shift+Z',back],['Get cursor','F6','C',()=>query((view.a+view.b)/2)],['Scroll page back','PageUp','PageUp',()=>scrollView(-1)],['Scroll page forward','PageDown','PageDown',()=>scrollView(1)],['Add boundary or point','Enter','Enter',()=>{if(grid)$('grid').querySelector('[data-act=add]').click()}],['Remove boundary or point','Alt+Backspace','Delete',()=>{if(grid)$('grid').querySelector('[data-act=delete]').click()}],['Measure selection','F5','M',tap('measure')],['Draw visible sound','Ctrl+P','Ctrl+P',()=>drawCurrent('editor')]]
 function back(){if(prevView){const v=prevView;viewport(v.start,v.end-v.start)}}
 function scrollView(k){let span=view.end-view.start;viewport(view.start+k*span*.8,span)}
-const table=el('table');table.id='shortcutTable'
-for(let row of [['Editor command','Praat','Modern'],...bindings,['Cut / copy / paste','Ctrl+X / C / V','Ctrl+X / C / V'],['Undo / redo','Ctrl+Z / Y','Ctrl+Z / Y'],['Navigate tiers and intervals','Alt+arrows','Alt+arrows']])table.append(mount(el('tr'),...row.slice(0,3).map(v=>el('td','',v))))
-mount(prefs,el('p','','Shortcut profile'),profileSelect,el('p','','In the editor, use the following shortcuts. Escape stops audio. Ctrl+Space toggles the IPA palette. Ctrl+R runs a script in its window. Some browser shortcuts may be reserved.'),table)
-profileSelect.onchange=()=>{profile=profileSelect.value;updateHints();try{localStorage.praatKeys=profile}catch{};message('Keyboard profile: '+profile)}
-function keys(e){
- if(e.defaultPrevented)return
- if(shortcuts(e)){e.preventDefault();e.stopImmediatePropagation();return}
- if(e.key==='Escape'){stop();dismiss();return}
- const ctrl=e.ctrlKey||e.metaKey
- if(front==='script'&&ctrl&&e.key.toLowerCase()==='r'){e.preventDefault();execute(false);return}
- if(e.target.matches('input,textarea,select,[contenteditable]'))return
- if(front==='objects'&&ctrl&&e.key.toLowerCase()==='o'){e.preventDefault();$('open').click();return}
- if(front==='objects'&&ctrl&&e.key.toLowerCase()==='a'){e.preventDefault();selected=new Set(objects.map(o=>o.id));focus=focus||objects[0];list();return}
- if(front==='objects'&&e.key==='Enter'){e.preventDefault();editSelected();return}
- if(front==='objects'&&e.key==='Delete'){e.preventDefault();$('remove').click();return}
- if(front==='picture'&&ctrl&&e.key.toLowerCase()==='z'){e.preventDefault();$('picundo').click();return}
- if(front!=='editor')return
- let k=(ctrl?'Ctrl+':'')+(e.altKey?'Alt+':'')+(e.shiftKey?'Shift+':'')+(e.key===' '?'Space':e.key.length===1?e.key.toUpperCase():e.key)
- let match=bindings.find(b=>b[profile==='Modern'?2:1]===k)
- if(k==='Ctrl++'||k==='Ctrl+Shift++')match=bindings[3]
- if(match){e.preventDefault();e.stopImmediatePropagation();match[3]()}
+const editorIds=['play','playWindow','all','zoomIn','zoomOut','zoomSelection','zoomBack','cursor','pageBack','pageForward','gridAdd','gridDelete','measure','draw']
+const commands=bindings.map((b,i)=>({id:editorIds[i],label:b[0],scope:'editor',defaults:{Praat:b[1],Modern:b[2]},run:b[3],when:()=>!['gridAdd','gridDelete'].includes(editorIds[i])||!!grid}))
+for(const [id,label,key,run,inText] of [
+ ...['undo','redo','cut','copy','paste'].map((c,i)=>[c,c[0].toUpperCase()+c.slice(1),['Ctrl+Z','Ctrl+Y','Ctrl+X','Ctrl+C','Ctrl+V'][i],()=>{if(grid&&['undo','redo'].includes(c))$('grid').querySelector('[data-act='+c+']').click();else soundEdit(c)}]),
+ ['redoShift','Redo (alternate)','Ctrl+Shift+Z',()=>{if(grid)$('grid').querySelector('[data-act=redo]').click();else soundEdit('redo')}],
+ ['gridPrevious','Previous interval','Alt+ArrowLeft',()=>gridKey('previous')],['gridNext','Next interval','Alt+ArrowRight',()=>gridKey('next')],
+ ['gridUp','Previous tier','Alt+ArrowUp',()=>gridKey('up')],['gridDown','Next tier','Alt+ArrowDown',()=>gridKey('down')],
+ ['ipa','IPA keyboard','Ctrl+Space',()=>gridKey('ipa'),true]
+])commands.push({id,label,scope:'editor',defaults:{Praat:key,Modern:key},run,inText,when:()=>!id.startsWith('grid')&&id!=='ipa'||!!grid})
+for(const [id,label,scope,key,run,inText] of [
+ ['open','Open files','objects','Ctrl+O',tap('open')],['selectAll','Select all objects','objects','Ctrl+A',()=>{selected=new Set(objects.map(o=>o.id));focus=focus||objects[0];list()}],
+ ['editObject','View and edit','objects','Enter',editSelected],['removeObject','Remove objects','objects','Delete',tap('remove')],
+ ['runScript','Run script','script','Ctrl+R',()=>execute(false),true],['pictureUndo','Undo picture edit','picture','Ctrl+Z',tap('picundo')],
+ ['stop','Stop audio','global','Escape',()=>{stop();dismiss()},true],
+ ['saveSession','Save session','global','Ctrl+Shift+S',tap('project')],['saveScript','Save script','script','Ctrl+S',tap('saveScript'),true]
+])commands.push({id,label,scope,defaults:{Praat:key,Modern:key},run,inText})
+commands.push({id:'openEditor',label:'Open files',scope:'editor',defaults:{Praat:'',Modern:'Ctrl+O'},run:tap('open')})
+commands.push(
+ {id:'fastTrack',label:'FastTrack formants',scope:'editor',when:()=>!!sound,run:()=>openFastTrack(sound)},
+ {id:'figure',label:'Create figure',scope:'editor',when:()=>!!sound,run:()=>{bring('picture');pictureDesk.figure(true)}}
+)
+const shortcutManager=createShortcutManager(commands,{
+ profile:()=>profile,
+ scopes:(target,mouse)=>{
+  let scope=front
+  if(mouse){const win=target.closest?.('.win');if(!win)return [];scope=win.id.replace(/Win$/,'');if(scope==='prefs')return []}
+  return ['global',scope]
+ },
+ onChange:()=>updateHints()
+})
+function shortcutLabel(id){return shortcutManager.binding(id)}
+function updateHints(){
+ $('time').parentElement.querySelector('small').textContent='Drag to select · '+(shortcutManager.binding('play')||'Unassigned')+' to play'
 }
-document.addEventListener('keydown',keys,true)
+profileSelect.onchange=()=>{profile=profileSelect.value;try{localStorage.praatKeys=profile}catch{};updateHints();shortcutManager.cancel();message('Shortcut profile: '+profile)}
+mount(prefs,el('p','','Shortcut profile'),profileSelect)
+const shortcutSettings=el('div');prefs.append(shortcutSettings);shortcutManager.show(shortcutSettings)
+updateHints()
 function sync(){
- wins.editor.querySelector('strong').textContent=(grid?'TextGrid '+grid.name+'   ':'')+(sound?'Sound '+sound.name:'')
+ wins.editor.querySelector('strong').textContent=(grid?'TextGrid '+grid.name+'   ':'')+(sound?'Sound '+sound.name:'')+(sound?.fastTrack?.active&&$('formants').checked?'   ·   FastTrack '+sound.fastTrack.cutoff+' Hz':'')
  wins.inspect.querySelector('strong').textContent='Inspect — '+(focus?.type||'')+' '+(focus?.name||'')
  $('duration').textContent='Total duration '+(sound?.duration||view.end).toFixed(6)+' seconds'
  $('windowPlay').textContent='Visible part '+(view.end-view.start).toFixed(6)+' seconds'
@@ -148,6 +162,7 @@ function sync(){
  const act=(t,f)=>actions.append(button(t,f)),sub=(t,items)=>act(t+'  ▸',e=>menu(e.currentTarget,items))
  if(!focus)return
  const chosen=objects.filter(o=>selected.has(o.id))
+ if(chosen.some(o=>pictureDesk.supports(o)))act("Create figure…",()=>{bring("picture");pictureDesk.figure()})
  if(chosen.some(o=>o.buffer||o.type==='TextGrid')){
   act('View & Edit',editSelected)
   if(chosen.some(o=>o.buffer)){
@@ -157,7 +172,9 @@ function sync(){
    sub('Modify',[['Reverse',tap('reverse')],['Set selection to zero',tap('silence')],['Extract part...',()=>{editSelected();$('editor').querySelector('details').open=true}]])
    actions.append(el('hr'))
    for(let [name,kinds] of [['Analyse periodicity',['pitch','pulses','harmonicity','voice','report']],['Analyse spectrum',['spectrum','spectrogram','ltas','cepstrum','powercepstrogram','cochleagram','mfcc']],['Analyse formants',['formant','lpc']]]){
-    sub(name,kinds.map(k=>['To '+$('analysis').querySelector('option[value="'+k+'"]').textContent+'...',()=>setAnalysis(k)]))
+    const choices=kinds.map(k=>['To '+$('analysis').querySelector('option[value="'+k+'"]').textContent+'...',()=>setAnalysis(k)])
+    if(kinds.includes('formant'))choices.push(['FastTrack…',()=>{const sounds=chosen.filter(x=>x.buffer);if(sounds.length!==1)return message('Select one Sound for FastTrack.',true);openFastTrack(sounds[0])}])
+    sub(name,choices)
    }
    act('To Intensity...',()=>setAnalysis('intensity'));act('To Manipulation...',()=>tab('synthesis'));act('To TextGrid...',()=>addGridTier())
    sub('Filter',[['Filter (pass Hann band)...',()=>synth('filter')],['Change gender...',()=>synth('voice')]])

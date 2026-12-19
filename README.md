@@ -2,7 +2,7 @@
 
 An independent browser desktop for phonetics, powered by Praat compiled to WebAssembly. Audio processing runs locally in the browser. No audio server or user account is required.
 
-Open a sound, record from the microphone, annotate a TextGrid, analyze pitch and formants, manipulate speech, run a Praat script, or draw a figure. Save your session before closing. Desktop plugins and OS-specific script commands are not supported.
+Open a sound, record from the microphone, annotate a TextGrid, analyze pitch and formants, manipulate speech, run a Praat script, or draw a figure. Save your session before closing. Use **Keys** to rebind controls and **Create figure…** for publication exports. The desktop includes [FastTrack](https://github.com/santiagobarreda/FastTrack/tree/999e3367f47484f7e26e3d8ba7e04b2995384da5) by Santiago Barreda for single-sound formant analysis under its [MIT license](work/fasttrack/LICENSE). Open the editor’s Formant menu to analyse a selection, compare candidates, export measurements and overlay the winning tracks. Arbitrary plugin installation and OS-specific script commands are unsupported.
 
 ![TextGrid editor and IPA keyboard](docs/Desktop-IPA.png)
 

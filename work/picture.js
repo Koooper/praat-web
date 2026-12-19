@@ -61,8 +61,9 @@ window.pictureUI = function (root, ctx, getSVG) {
     root.querySelector('#picundo').disabled = !layers.length;
   }
   function add(node) { layers.push(node); render(); }
-  function undo() { layers.pop(); render(); }
+  function undo() { if(classic.hidden)return; layers.pop(); render(); }
   function draw() {
+    switchMode(false);
     const source = getSVG();
     if (!source || source.localName !== 'svg') {
       ctx.message('There is no current plot to draw.');
@@ -107,8 +108,35 @@ window.pictureUI = function (root, ctx, getSVG) {
     const image = svg('svg',{width:Math.ceil(width*scale),height:Math.ceil(height*scale),viewBox:`${x} ${y} ${width} ${height}`});
     image.append(svg('rect',{x,y,width,height,fill:'#fff'}));
     for (const layer of layers) image.append(layer.cloneNode(true));
+    saveImage(image,type,'picture');
+  }
+  // Canvas defaults to 96 dpi. Replace its pHYs chunk with the selected print density.
+  async function setDensity(blob,dpi) {
+    const bytes=new Uint8Array(await blob.arrayBuffer());
+    const view=new DataView(bytes.buffer);
+    const chunk=new Uint8Array(21), out=new DataView(chunk.buffer);
+    out.setUint32(0,9);
+    chunk.set([112,72,89,115],4);
+    out.setUint32(8,Math.round(dpi/.0254));
+    out.setUint32(12,Math.round(dpi/.0254));
+    chunk[16]=1;
+    let crc=0xffffffff;
+    for(const byte of chunk.subarray(4,17)){
+      crc^=byte;
+      for(let j=0;j<8;j++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+    }
+    out.setUint32(17,~crc);
+    const parts=[bytes.subarray(0,33),chunk];
+    for(let pos=33;pos<bytes.length;){
+      const next=pos+12+view.getUint32(pos);
+      if(view.getUint32(pos+4)!==0x70485973)parts.push(bytes.subarray(pos,next));
+      pos=next;
+    }
+    return new Blob(parts,{type:'image/png'});
+  }
+  function saveImage(image,type,name,dpi) {
     const source = new Blob([new XMLSerializer().serializeToString(image)],{type:'image/svg+xml'});
-    if (type === 'svg') { ctx.download('picture.svg', source); return; }
+    if (type === 'svg') { ctx.download(name+'.svg', source); return; }
     const url = URL.createObjectURL(source);
     const bitmap = new Image();
     bitmap.onerror = () => {
@@ -121,8 +149,8 @@ window.pictureUI = function (root, ctx, getSVG) {
       canvas.width = bitmap.width;
       canvas.height = bitmap.height;
       canvas.getContext('2d').drawImage(bitmap,0,0);
-      canvas.toBlob(blob => {
-        if (blob) ctx.download('picture.png',blob);
+      canvas.toBlob(async blob => {
+        if (blob) ctx.download(name+'.png',dpi?await setDensity(blob,dpi):blob);
         else ctx.message('The picture could not be saved as PNG.');
       },'image/png');
     };
@@ -295,6 +323,239 @@ window.pictureUI = function (root, ctx, getSVG) {
   };
   sheet.onlostpointercapture = () => { drag = null; };
   render();
-  return {draw};
+  // Figure mode keeps an independent preview and never mutates classic layers.
+  const classic = root.firstElementChild;
+  const controls = sheet.ownerDocument.createElement('div');
+  controls.innerHTML = `<style>
+  .picModes,.figRow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .picModes{padding:6px;background:#eee;border-bottom:1px solid #ccc}
+  #figBuilder{background:#f4f5f6;color:#182534;padding:12px;font:13px "Segoe UI",sans-serif}
+  #figBuilder label{display:grid;gap:3px;min-width:0;flex:1 1 130px}
+  #figBuilder input,#figBuilder select{min-width:0;width:100%;box-sizing:border-box}
+  #figBuilder .figRow{margin:0 0 10px}
+  #figBuilder .figRow:last-child{margin:10px 0 0}
+  #figBuilder output{display:block;overflow-wrap:anywhere;margin:6px 0;color:#455869}
+  #figPaper{background:white;box-shadow:0 1px 4px #142a4636}
+  #figPaper svg{width:100%;height:auto;display:block}
+  #figBuilder #figPNG{background:#145d94!important;border-color:#145d94!important;color:white!important}
+  </style>
+  <div class="picModes"><button id="picClassic" aria-pressed="true">Classic</button><button id="picFigure" aria-pressed="false">Figure</button></div>
+  <div id="figBuilder" hidden>
+    <div class="figRow"><button id="figLoad">Use selected objects</button><button id="figEditor">Use editor sound</button></div>
+    <output id="figInfo" aria-live="polite"></output>
+    <div class="figRow">
+      <label>Time range<select id="figRange"><option>Full duration</option><option>Editor window</option><option>Editor selection</option></select></label>
+      <label>Sound panels<select id="figType"><option>Waveform</option><option>Waveform + spectrogram</option><option>Spectrogram</option></select></label>
+      <label>Style<select id="figStyle"><option>Journal</option><option>Monochrome</option><option>Presentation</option></select></label>
+    </div>
+    <div class="figRow">
+      <label>Figure title<input id="figTitle" maxlength="100" placeholder="Optional"></label>
+      <label>Time axis<input id="figTime" value="Time (s)" maxlength="50"></label>
+      <label>Panel labels<select id="figLabels"><option>Letters and names</option><option>Letters only</option><option>None</option></select></label>
+    </div>
+    <div id="figTracking" hidden><label>FastTrack on spectrogram<select id="figOverlay"><option>Measured formants</option><option>Off</option></select></label></div>
+    <div id="figPaper"></div>
+    <output id="figStatus" aria-live="polite"></output>
+    <div class="figRow"><label>Print width<select id="figWidth"><option value="3.5">Single column · 3.5 in</option><option selected value="7">Double column · 7 in</option></select></label>
+      <label>PNG resolution<select id="figRes"><option>300 dpi</option><option>600 dpi</option></select></label>
+      <button id="figSVG">Save SVG</button><button id="figPNG">Save PNG</button>
+    </div>
+  </div>`;
+  root.prepend(controls);
+  const field = name => controls.querySelector('#fig'+name);
+  const supports = o => !!o.buffer || ['TextGrid','Pitch','Intensity','Formant','Harmonicity','PointProcess'].includes(o.type);
+  let panels=[], preview, request=0, bounds, pixels;
+  function switchMode(active) {
+    closeMenu();
+    classic.hidden = active;
+    field('Builder').hidden = !active;
+    if (!classic.contains(menu)) menu.style.display = active ? 'none' : '';
+    controls.querySelector('#picClassic').setAttribute('aria-pressed',String(!active));
+    controls.querySelector('#picFigure').setAttribute('aria-pressed',String(active));
+  }
+  controls.querySelector('#picClassic').onclick = () => switchMode(false);
+  controls.querySelector('#picFigure').onclick = () => panels.length ? switchMode(true) : figure();
+  field('Load').onclick = () => figure();
+  field('Editor').onclick = () => figure(true);
+  function clearPreview(message) {
+    preview=null;
+    field('Paper').replaceChildren();
+    field('PNG').disabled=field('SVG').disabled=true;
+    field('Status').textContent=message;
+  }
+  async function figure(editor=false) {
+    switchMode(true);
+    const token=++request;
+    panels=[];
+    const all=editor?[ctx.sound()].filter(Boolean):ctx.selectedObjects();
+    const objects=all.filter(supports);
+    field('Info').textContent=objects.map(o=>o.name).join(' · ')+(objects.length<all.length?' (unsupported objects omitted)':'');
+    if(!objects.length)return clearPreview('Select a Sound, TextGrid, Pitch, Formant, Intensity, Harmonicity or PointProcess in Objects, then choose Use selected objects.');
+    if(objects.length>6)return clearPreview('Select up to six objects to stack on a shared time axis.');
+    clearPreview('Reading data…');
+    const v=ctx.view(), range=field('Range');
+    const linked=objects.includes(ctx.sound());
+    range.options[1].disabled=!linked;
+    range.options[2].disabled=!linked||v.b<=v.a;
+    range.selectedIndex=linked&&v.b>v.a?2:editor?1:0;
+    field('Type').disabled=!objects.some(o=>o.buffer);
+    const tracked=objects.some(o=>o.fastTrack?.active);
+    field('Tracking').hidden=!tracked;
+    if(tracked&&editor){field('Type').selectedIndex=1;field('Overlay').selectedIndex=0}
+    try {
+      const next=await Promise.all(objects.map(async o=>{
+        if(o.buffer)return {o,start:0,end:o.duration};
+        if(o.type==='TextGrid'){
+          const {xmin,xmax,tiers}=window.readTextGrid(o.text);
+          if(!tiers.length||!(xmax>xmin))throw Error('No tiers or invalid time bounds in '+o.name);
+          if(tiers.length>6)throw Error('Choose a TextGrid with up to six tiers.');
+          return {o,start:xmin,end:xmax,tiers};
+        }
+        const {rows}=await window.samplePictureObject(ctx,o);
+        if(!rows.length)throw Error('No data in '+o.name);
+        return {o,rows,start:rows[0][0],end:rows.at(-1)[0]};
+      }));
+      if(token!==request)return;
+      const start=Math.min(...next.map(p=>p.start)),end=Math.max(...next.map(p=>p.end));
+      bounds=[[start,end>start?end:start+.01],[v.start,v.end],[v.a,v.b]];
+      panels=next;
+      refreshFigure();
+    } catch(e){if(token===request)clearPreview(e.message)}
+  }
+  function refreshFigure() {
+    if(!panels.length)return;
+    const [a,b]=bounds[field('Range').selectedIndex], type=field('Type').selectedIndex;
+    const plots=[];
+    for(const p of panels){
+      if(p.o.buffer){
+        if(type!==2)plots.push({...p,kind:'Waveform'});
+        if(type)plots.push({...p,kind:'Spectrogram',cache:p});
+      }else plots.push({...p,kind:p.o.type});
+    }
+    if(plots.length>6)return clearPreview('Choose fewer objects or one sound panel per object. Six panels fit on one page.');
+    const inches=+field('Width').value, theme=field('Style').selectedIndex;
+    const W=inches===7?900:540, H=210, top=field('Title').value?53:10, height=top+H*plots.length+60;
+    const L=93,R=W-32, X=t=>L+(R-L)*(t-a)/(b-a);
+    const colors=theme===1?['#111','#555','#888']:['#145a88','#be4b12','#00775e'];
+    const fontSize=theme===2?20:16;
+    const image=svg('svg',{viewBox:`0 0 ${W} ${height}`,width:inches+'in',height:height*inches/W+'in','font-family':theme===1?'Times New Roman, serif':'Arial, sans-serif','font-size':fontSize,fill:'#16191d'});
+    image.append(svg('rect',{width:W,height,fill:'white'}));
+    const measure=sheet.ownerDocument.createElement('canvas').getContext('2d');
+    measure.font='bold '+fontSize+'px Arial';
+    const label=(x,y,text,attrs={},max=W-24)=>{
+      const node=svg('text',{x,y,'text-anchor':'middle',...attrs},text);
+      image.append(node);
+      const width=measure.measureText(text).width*(attrs['font-size']||fontSize)/fontSize;
+      if(width>max)node.setAttribute('font-size',max*(attrs['font-size']||fontSize)/width);
+    };
+    const path=(d,stroke,width=1)=>image.append(svg('path',{d,stroke,'stroke-width':width,fill:'none'}));
+    label(W/2,32,field('Title').value,{'font-weight':'bold','font-size':23});
+    for(const [index,p] of plots.entries()){
+      const {kind,o,rows}=p, y=top+index*H+36, base=y+159;
+      const left=Math.max(a,p.start), right=Math.min(b,p.end);
+      const letter='('+String.fromCharCode(97+index)+')';
+      const mode=field('Labels').selectedIndex;
+      if(mode!==2)label(L,y-12,letter+(mode?'':'  '+o.name),{'text-anchor':'start','font-weight':'bold'},R-L);
+      let low=-1,high=1,unit='Amplitude',data=[];
+      if(p.tiers)unit='TextGrid';
+      else if(kind==='Spectrogram'){
+        low=0;high=Math.min(5000,o.buffer.sampleRate/2);unit='Frequency (Hz)';
+      }else if(rows){
+        data=rows.filter(r=>r[0]>=a&&r[0]<=b);
+        unit={Pitch:'F0 (Hz)',Intensity:'Level (dB)',Harmonicity:'HNR (dB)',Formant:'F1–3 (Hz)',PointProcess:'Pulses'}[kind];
+        low=Infinity;high=-Infinity;
+        for(const row of data)for(const val of row.slice(1))if(Number.isFinite(val)){low=Math.min(low,val);high=Math.max(high,val)}
+        if(kind==='PointProcess'){low=0;high=1}
+        else if(low<=high){const pad=(high-low)*.08||1;low-=pad;high+=pad}
+      }
+      const Y=v=>base-159*(v-low)/(high-low);
+      label(0,0,unit,{transform:`translate(22,${y+80}) rotate(-90)`},160);
+      if(left>right||low>high||rows&&!data.length){
+        label((L+R)/2,y+84,'No data in this range');
+      }else if(p.tiers){
+        const h=159/p.tiers.length;
+        for(const [i,tier] of p.tiers.entries()){
+          const yy=y+h*i;
+          label(L-6,yy+h/2+4,tier.name,{'text-anchor':'end'},56);
+          path('M'+L+' '+yy+'H'+R,'#89959d');
+          for(const item of tier.items){
+            if(tier.type==='TextTier'){
+              if(item.time<a||item.time>b)continue;
+              const x=X(item.time);
+              path('M'+x+' '+(yy+h*.7)+'v'+h*.3,colors[0],2);
+              label(x,yy+h*.5,item.text,{},56);
+            }else{
+              const x1=X(Math.max(item.a,a)),x2=X(Math.min(item.b,b));
+              if(x2<=x1)continue;
+              image.append(svg('rect',{x:x1,y:yy,width:x2-x1,height:h,fill:'none',stroke:'#89959d'}));
+              if(x2-x1>10)label((x1+x2)/2,yy+h/2+5,item.text,{},x2-x1-4);
+            }
+          }
+        }
+      }else if(kind==='Spectrogram'){
+        const key=left+' '+right+' '+o.revision;
+        if(p.cache.key!==key){
+          p.cache.url=heat(o.buffer.getChannelData(0),o.buffer.sampleRate,left,right,high,5,50);
+          p.cache.key=key;
+        }
+        image.append(svg('image',{x:X(left),y,width:X(right)-X(left),height:159,href:p.cache.url,preserveAspectRatio:'none'}));
+        if(o.fastTrack?.active&&!field('Overlay').selectedIndex){
+          const points=svg('g',{'aria-label':'FastTrack '+o.fastTrack.cutoff+' Hz',fill:theme===1?'#111':'#a31414',stroke:'#fff','stroke-width':.45});
+          for(const [t,...fs] of o.fastTrack.rows)if(t>=left&&t<=right)
+            for(const f of fs)if(f>0&&f<=high)points.append(svg('circle',{cx:X(t),cy:Y(f),r:1.95}));
+          image.append(points);
+        }
+      }else if(kind==='Waveform'){
+        path(`M${L} ${Y(0)}H${R}`,'#ccd2da');
+        const samples=o.buffer.getChannelData(0),rate=o.buffer.sampleRate;
+        const start=Math.ceil(left*rate),end=Math.min(samples.length,Math.ceil(right*rate));
+        const stride=Math.max(1,Math.ceil((end-start)/2400));
+        let d='';
+        for(let i=start;i<end;i+=stride){
+          let min=samples[i],max=min;
+          for(let j=i+1;j<Math.min(i+stride,end);j++){min=Math.min(min,samples[j]);max=Math.max(max,samples[j])}
+          d+=(d?'L':'M')+X(i/rate).toFixed(2)+' '+Y(max).toFixed(2);
+          if(max!==min)d+='V'+Y(min).toFixed(2);
+        }
+        path(d,colors[0],1.2);
+      }else if(kind==='PointProcess'){
+        path(data.map(([t])=>'M'+X(t).toFixed(2)+' '+y+'v159').join(''),colors[0]);
+      }else for(let j=1;j<data[0].length;j++){
+        let d='',move=true;
+        for(const row of data){
+          if(!Number.isFinite(row[j])){move=true;continue}
+          d+=(move?'M':'L')+X(row[0]).toFixed(2)+' '+Y(row[j]).toFixed(2);
+          move=false;
+        }
+        path(d,colors[j-1],2);
+      }
+      path(`M${L} ${y}V${base}H${R}`,'#272e35',1.4);
+      if(!p.tiers&&kind!=='PointProcess'&&low<=high)for(const v of [low,(low+high)/2,high]){
+        label(L-9,Y(v)+5,String(+v.toPrecision(4)),{'text-anchor':'end'},54);
+        path(`M${L-5} ${Y(v)}h5`,'#272e35');
+      }
+      for(let j=0;j<=4;j++){
+        const t=a+(b-a)*j/4;
+        path(`M${X(t)} ${base}v6`,'#272e35');
+        if(index===plots.length-1)label(X(t),base+26,t.toFixed(Math.min(9,Math.max(2,Math.ceil(-Math.log10((b-a)/4))+1))),{},62);
+      }
+    }
+    label((L+R)/2,height-12,field('Time').value);
+    preview=image;
+    field('Paper').replaceChildren(image);
+    pixels=Math.round(inches*parseInt(field('Res').value));
+    field('Status').textContent=[pixels+' × '+Math.round(height/W*pixels)+' px',panels.some(p=>p.o.buffer?.numberOfChannels>1)?'Channel 1':'',type&&!field('Type').disabled?'FFT · 5 ms · 50 dB':'',panels.some(p=>p.rows&&p.o.type!=='PointProcess')?'501 samples per analysis':''].filter(Boolean).join(' · ');
+    field('PNG').disabled=field('SVG').disabled=false;
+  }
+  field('Builder').oninput=refreshFigure;
+  field('SVG').onclick=()=>saveImage(preview,'svg','figure');
+  field('PNG').onclick=()=>{
+    const copy=preview.cloneNode(true);
+    copy.setAttribute('width',pixels);
+    copy.setAttribute('height',Math.round(pixels*preview.viewBox.baseVal.height/preview.viewBox.baseVal.width));
+    saveImage(copy,'png','figure',parseInt(field('Res').value));
+  };
+
+  return {draw,figure,supports};
 };
 })();

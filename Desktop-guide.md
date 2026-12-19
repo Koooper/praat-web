@@ -14,11 +14,21 @@ Analysis commands open a parameter form. Run analysis creates objects and displa
 
 ## Picture
 
-Use Draw from Objects or the editor File menu. Drag on the Picture sheet to set the viewport, then draw another plot to combine panels. The Picture menus control viewport selection, fonts, pen, margins, world coordinates, drawing commands and export. Save as SVG or PNG crops to the viewport. Undo removes the latest picture layer. Save pictures separately before closing the app.
+Select one or more objects and choose **Create figure…**, or use **File → Create figure…** in the editor. Adjust the time range, panel names, title and style in the live preview. Use the 3.5 or 7 inch preset and save SVG or a 300 or 600 dpi PNG. Sound, TextGrid, Pitch, Formant, Intensity, Harmonicity and PointProcess share a time axis across up to six panels. Waveforms and spectrograms use channel 1. SVG embeds the spectrogram as a raster. Continuous analysis panels sample 501 time points.
+
+Choose **Classic** to return to the manual drawing tools. Use Draw from Objects or the editor File menu. Drag on the Picture sheet to set the viewport, then draw another plot to combine panels. The Picture menus control viewport selection, fonts, pen, margins, world coordinates, drawing commands and export. Save as SVG or PNG crops to the viewport. Undo removes the latest picture layer. Save pictures separately before closing the app.
 
 ## Keyboard
 
-Keys opens both profiles and their shortcut table. Praat uses Tab for playback, Shift+Tab for the visible window, Ctrl+I and Ctrl+O for zoom, Ctrl+N for the selection and Ctrl+A to show all. Modern uses Space, Shift+Space, Ctrl+=, Ctrl+-, Z and Home. Browser or OS shortcuts may take priority. Escape stops playback. In Objects, Enter opens the selection and Ctrl+A selects all. In Script, Ctrl+R runs a trusted script. Native GUI scripts, external programs, plugins and full desktop menu parity are outside this build.
+Open **Keys** and pick Praat or Modern. Choose **Assign** and press a shortcut, or click the capture area with the mouse button you want to use. Clear conflicting assignments first. Changes are stored in this browser per profile. Some browser and system commands cannot be intercepted. If a mouse button performs browser navigation, try a modifier with it. Text editing fields retain ordinary typing, selection and clipboard commands. Praat uses Tab for playback, Shift+Tab for the visible window, Ctrl+I and Ctrl+O for zoom, Ctrl+N for the selection and Ctrl+A to show all. Modern uses Space, Shift+Space, Ctrl+=, Ctrl+-, Z and Home. Browser or OS shortcuts may take priority. Escape stops playback. In Objects, Enter opens the selection and Ctrl+A selects all. In Script, Ctrl+R runs a trusted script. Native GUI scripts, external programs and arbitrary plugin installation are outside this build.
+
+## FastTrack
+
+Select a vowel in the Sound editor and choose **Formant → FastTrack…**. From Objects, select one Sound and use **Analyse formants → FastTrack…**. Check the interval before starting. The default search compares 20 ceilings from 4700 to 7550 Hz with a 2 ms step. Choose Burg or robust tracking, F1–F3 or F1–F4, and the number of prediction coefficients. Aim for one vowel per run. A single ceiling is chosen for the entire interval.
+
+Review candidate scores, download the CSV and use **View in editor**. The editor shows measured formants within that interval. Measure selection uses the winning Formant. Switch back via **Formant → Use standard Burg overlay**. The editor's figure command offers the FastTrack dots on a spectrogram. Edits to the Sound clear the live overlay. Save the Formant and Table objects or a session to keep the results. The overlay and score comparison are temporary.
+
+The desktop bundle includes Santiago Barreda’s [FastTrack](https://github.com/santiagobarreda/FastTrack/tree/999e3367f47484f7e26e3d8ba7e04b2995384da5) single-sound procedure, regression, scoring and acoustic measurements under the [MIT license](work/fasttrack/LICENSE). Cite Barreda (2021), *Fast Track: fast (nearly) automatic formant-tracking using Praat*, Linguistics Vanguard 7(1). The browser supplies parameters directly and handles charts and exports. Folder tools and interactive plugin windows are excluded.
 
 ## IPA
 

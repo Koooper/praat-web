@@ -33,6 +33,10 @@ function heat(data,rate,start,end,top,ms,range){
  c.putImageData(im,0,0);return canvas.toDataURL()
 }
 function graphUI(ctx){
+ function currentTracks(s){
+  if(!s.fastTrack?.active)return s.tracks
+  return {pitch:[],intensity:[],pulses:[],...s.tracks,formants:s.fastTrack.rows}
+ }
  const $=id=>document.getElementById(id),on=id=>$(id).checked,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),num=(id,a,b)=>clamp(+$(id).value,a,b)
  let timer,native=false,key='',url='',anchor=null,top=5000
  const x=t=>65+911*(t-ctx.view().start)/(ctx.view().end-ctx.view().start)
@@ -40,7 +44,7 @@ function graphUI(ctx){
  function draw(){
   const s=ctx.sound(),v=ctx.view(),{start,end}=v
   if(!s){$('surface').innerHTML='<p style="padding:60px;text-align:center">Open a sound, record, or synthesize audio to begin.</p>';return}
-  const rate=s.buffer.sampleRate,data=s.buffer.getChannelData(0),tr=s.tracks
+  const rate=s.buffer.sampleRate,data=s.buffer.getChannelData(0),tr=currentTracks(s)
   top=num('topHz',100,rate/2)
   if(!on('spect'))$('source').textContent='';const y0=on('wave')?126:10,y1=316,Y=f=>y1-f/top*(y1-y0)
   let out='<rect width="1000" height="350" fill="white"/>'
@@ -111,15 +115,16 @@ function graphUI(ctx){
   const box=surface.getBoundingClientRect(),v=ctx.view()
   return v.start+clamp(((e.clientX-box.left)*1000/box.width-65)/911,0,1)*(v.end-v.start)
  }
- surface.onpointerdown=e=>{if(!ctx.sound())return;surface.setPointerCapture(e.pointerId);anchor=mouse(e);ctx.select(anchor,anchor)}
+ surface.onpointerdown=e=>{if(e.button!==0||!ctx.sound())return;surface.setPointerCapture(e.pointerId);anchor=mouse(e);ctx.select(anchor,anchor)}
  surface.onpointermove=e=>{
   const s=ctx.sound();if(!s)return
   const t=mouse(e)
   if(anchor!=null)ctx.select(Math.min(anchor,t),Math.max(anchor,t))
   let parts=[t.toFixed(4)+' s']
-  if(s.tracks)for(const [kind,label] of [['pitch','F0'],['intensity','dB'],['formants','F1–3']]){
-   const vals=s.tracks[kind],point=vals.reduce((a,b)=>!a||Math.abs(b[0]-t)<Math.abs(a[0]-t)?b:a,null)
-   if(point&&Math.abs(point[0]-t)<Math.max(.015,s.duration/198))parts.push(label+' '+point.slice(1).map(f=>f?Math.round(f):'–').join('/'))
+  const tracks=currentTracks(s)
+  if(tracks)for(const [kind,label] of [['pitch','F0'],['intensity','dB'],['formants',s.fastTrack?.active?'FastTrack F1–'+s.fastTrack.options.count:'F1–3']]){
+   const vals=tracks[kind],point=vals.reduce((a,b)=>!a||Math.abs(b[0]-t)<Math.abs(a[0]-t)?b:a,null)
+   if(point&&Math.abs(point[0]-t)<(kind==='formants'&&s.fastTrack?.active?s.fastTrack.options.step/1000:Math.max(.015,s.duration/198)))parts.push(label+' '+point.slice(1).map(f=>f?Math.round(f):'–').join('/'))
   }
   $('cursor').textContent=parts.join(' · ')
  }
@@ -139,7 +144,7 @@ function graphUI(ctx){
   text($('title').value||ctx.sound().name,29,21)
   plot.setAttribute('y',42);plot.setAttribute('height',350);plot.setAttribute('width',1000);root.append(plot)
   if(grid){grid.setAttribute('y',396);grid.setAttribute('height',gh);grid.setAttribute('width',1000);root.append(grid)}
-  text([on('pitch')?'Blue: F0 ('+$('pmin').value+'–'+$('pmax').value+' Hz)':'',on('formants')?'Red: F1–F3 (Hz)':'',on('intensity')?'Green: intensity (30–100 dB)':'',on('pulses')?'Purple: pulses':''].filter(Boolean).join('     ·     '),h-39,14)
+  text([on('pitch')?'Blue: F0 ('+$('pmin').value+'–'+$('pmax').value+' Hz)':'',on('formants')?(ctx.sound()?.fastTrack?.active?'Red: FastTrack '+ctx.sound().fastTrack.cutoff+' Hz':'Red: F1–F3 (Hz)'):'',on('intensity')?'Green: intensity (30–100 dB)':'',on('pulses')?'Purple: pulses':''].filter(Boolean).join('     ·     '),h-39,14)
   text([$('caption').value,on('spect')?$('source').textContent+' · '+$('win').value+' ms · '+$('db').value+' dB':''].filter(Boolean).join('   |   '),h-14,14);$('preview').replaceChildren(root)
   return new Blob([new XMLSerializer().serializeToString(root)],{type:'image/svg+xml;charset=utf-8'})
  }
