@@ -1,0 +1,13 @@
+node_modules/
+outputs/
+/dist/
+.wrangler/
+.env*
+.dev.vars*
+*.log
+work/*.png
+work/*.TextGrid
+studio/work/*.png
+studio/work/*.wav
+studio/work/*.TextGrid
+

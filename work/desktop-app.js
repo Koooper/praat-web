@@ -1,0 +1,320 @@
+(()=>{
+const $=byId,encode=s=>new TextEncoder().encode(s),decode=b=>new TextDecoder(b[0]===255&&b[1]===254?'utf-16le':b[0]===254&&b[1]===255?'utf-16be':'utf-8').decode(b)
+const message=(s,error=false)=>{$('msg').textContent=s;$('msg').classList.toggle('error',error)}
+const fail=e=>message(e?.message||String(e),true)
+window.addEventListener('unhandledrejection',e=>fail(e.reason))
+const download=(name,blob)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
+const objects=[],jobs=[]
+let sound=null,grid=null,focus=null,selected=new Set(),seq=0,view={start:0,end:1,a:0,b:0},worker,ready=false,task=null
+function pump(){
+ if(!ready||task||!jobs.length)return
+ task=jobs.shift();$('status').textContent='Computing…';$('cancel').hidden=false;worker.postMessage(task.data)
+}
+function boot(){
+ ready=false;$('status').textContent='Starting engine';$('cancel').hidden=true
+ const src=URL.createObjectURL(new Blob([$('engine').textContent],{type:'text/javascript'}))
+ worker=new Worker(src)
+ worker.onmessage=({data})=>{
+  if(data.ready){URL.revokeObjectURL(src);ready=true}
+  else{if(data.error)task.reject(Error(data.error));else task.resolve(data);task=null}
+  $('status').textContent='WASM ready';$('cancel').hidden=true;pump()
+ }
+ worker.onerror=e=>{fail(e.message||'Engine stopped');worker.terminate();task?.reject(Error('Engine stopped'));task=null;ready=false;$('status').textContent='Stopped';$('cancel').hidden=false}
+}
+$('cancel').onclick=()=>{worker.terminate();for(const j of [task,...jobs])j?.reject(Error('Task cancelled'));jobs.length=0;task=null;boot()}
+function runJob(script,load=[],inputs=load,collect=false){
+ return new Promise((resolve,reject)=>{jobs.push({resolve,reject,data:{script,load:load.map(o=>o.name),inputs:inputs.map(o=>[o.name,o.bytes]),collect}});pump()})
+}
+function run(script,blank=false){if(!blank&&!sound)throw Error('Select a sound first.');return runJob(script,blank?[]:[sound])}
+function clean(name){return String(name).replace(/[\/\\:"\r\n\0]/g,'_').replace(/^\.+/,'_').trim()||'untitled'}
+function unique(name,except){
+ name=clean(name);let i=1,n=name
+ while(objects.some(o=>o!==except&&o.name.toLowerCase()===n.toLowerCase()))n=name.replace(/(\.[^.]+)?$/,m=>'_'+(++i)+m)
+ return n
+}
+function tab(id){chooseTab(id)}
+function showInfo(title,info){bring('info');$('infoTitle').textContent=title;$('info').textContent=info||'Done.'}
+function addGrid(name,text){
+ let o=grid?.name===name?grid:null
+ if(!o){o={id:++seq,type:'TextGrid',name:unique(name)};objects.push(o)}
+ o.text=text;o.bytes=encode(text);grid=o;focus=o;selected=new Set([o.id]);list();refreshGrid()
+}
+function select(a,b){
+ let max=sound?.duration||view.end
+ view.a=Math.max(0,Math.min(a,max));view.b=Math.max(view.a,Math.min(b,max));graph.mark();sync()
+}
+const ctx={sound:()=>sound,grid:()=>grid,view:()=>({...view}),select,download,run,result,message,addGrid,query:(o,cmd)=>runJob(cmd,[o])}
+const graph=graphUI(ctx),gridRefresh=gridUI($('grid'),ctx),synthRefresh=synthesisUI($('synthesis'),ctx),toolsRefresh=gridTools($('tools'),ctx),plotRefresh=objectPlot($('plot'),ctx)
+analysisUI($('analysis'),ctx);recordUI(ctx);spectrumUI($('spectrum'),ctx)
+function refreshGrid(){
+ $('grid').hidden=!grid;$('detach').disabled=!grid;gridRefresh();toolsRefresh?.()
+}
+function list(){
+ $('count').textContent=objects.length;$('list').replaceChildren()
+ for(const o of objects){
+  const btn=document.createElement('button'),label=document.createElement('small')
+  label.textContent=o.id+'. '+o.type
+  btn.append(label,document.createTextNode(stem(o.name)));btn.className=selected.has(o.id)?'on':''
+  btn.onclick=e=>{
+   if(e.ctrlKey||e.metaKey||e.shiftKey){
+    if(selected.has(o.id))selected.delete(o.id);else selected.add(o.id)
+    focus=selected.has(o.id)?o:objects.findLast(x=>selected.has(x.id));list();return
+   }
+   if(focus===o&&selected.size===1){editSelected();return}activate(o)
+  }
+  $('list').append(btn)
+ }
+ for(let k of ['save','copy','rename','remove'])$(k).disabled=!focus
+ $('paths').textContent=objects.map(o=>'/in/'+o.name).join('\n')
+ sync();if(!wins.inspect.hidden&&front==='inspect')inspect()
+}
+async function inspect(){
+ $('objTitle').textContent=focus?.name||'Object data'
+ $('objMeta').textContent=focus?focus.type+'  ·  '+focus.bytes.length.toLocaleString()+' bytes':'Select an object.'
+ $('objText').value=focus?.text||''
+ $('objText').hidden=!focus?.text;const extra=$('extra'),basic=$('plot');const native=!focus||['Pitch','Intensity','Harmonicity','PointProcess','Formant'].includes(focus.type);extra.hidden=native;basic.hidden=!native;extra.replaceChildren();if(native)return plotRefresh(focus);const slot=document.createElement('div');extra.append(slot);if(focus.buffer){graph.figure();slot.append($('preview').firstElementChild.cloneNode(true))}else if(focus.type==='TextGrid')slot.append($('grid').querySelector('svg').cloneNode(true));else {const obj=focus;await renderExtra(slot,ctx,obj);return fieldsView(slot,ctx,obj)}
+}
+function activate(o){
+ focus=o;selected=new Set(o?[o.id]:[])
+ if(o?.type==='Sound'&&sound!==o){
+  stop();sound=o;grid=objects.find(x=>x.type==='TextGrid'&&stem(x.name)===stem(o.name))||null
+  view={start:0,end:o.duration,a:0,b:0};refreshSound()
+ }else if(o?.type==='TextGrid'){
+  grid=o
+  if(!sound){let g=readTextGrid(o.text);view={start:g.xmin||0,end:g.xmax,a:g.xmin||0,b:g.xmin||0}}
+  refreshGrid()
+ }
+ list()
+}
+const stem=n=>n.replace(/\.[^.]+$/,'')
+function refreshSound(){
+ $('name').textContent=sound?.name||'Sound editor'
+ $('meta').textContent=sound?sound.duration.toFixed(3)+' s  ·  '+sound.buffer.sampleRate+' Hz  ·  '+sound.buffer.numberOfChannels+' ch'+(sound.buffer.numberOfChannels>1?' (channel 1 displayed)':''):''
+ $('cursor').textContent='';updateView();synthRefresh?.()
+ if(sound&&!sound.tracks&&sound.duration>=.08&&sound.duration<=90)tracks()
+ else if(sound?.duration>90)message('For long recordings, use Recalculate to load overlays.')
+}
+async function tracks(){
+ const o=sound;if(!o)return
+ const request=o.request=(o.request||0)+1
+ try{
+  const tr=await getTracks(ctx)
+  if(request===o.request){o.tracks=tr;if(sound===o)graph.draw()}
+ }catch(e){if(sound===o)message('Overlay calculation failed. '+e.message,true)}
+}
+$('tracks').onclick=tracks
+$('measure').onclick=async()=>{
+ if(!sound)return message('Select a sound first.')
+ const {a,b}=view,point=a===b,t=point?a:(a+b)/2
+ const param=k=>Number($('analysis').querySelector('[data-k='+k+']').value)
+ const r=await run(`s = selected("Sound")
+rms = Get root-mean-square: ${a}, ${b}
+To Pitch: ${param('step')}, ${param('floor')}, ${param('ceiling')}
+p = ${point?'Get value at time: '+t+', "Hertz", "Linear"':'Get mean: '+a+', '+b+', "Hertz"'}
+selectObject: s
+To Intensity: ${param('floor')}, 0, "yes"
+i = ${point?'Get value at time: '+t+', "Cubic"':'Get mean: '+a+', '+b+', "energy"'}
+selectObject: s
+To Formant (burg): 0, ${param('nform')}, ${param('maxform')}, ${param('window')}, 50
+writeInfoLine: "${point?'Cursor':'Interval'} · ${a.toFixed(4)}–${b.toFixed(4)} s"
+appendInfoLine: "F0 (Hz)  ", fixed$ (p, 2)
+appendInfoLine: "Intensity (dB)  ", fixed$ (i, 2)
+if ${point?0:1}
+ appendInfoLine: "RMS (Pa)  ", fixed$ (rms, 5)
+endif
+for n from 1 to 3
+ f = ${point?'Get value at time: n, '+t+', "Hertz", "Linear"':'Get mean: n, '+a+', '+b+', "Hertz"'}
+ appendInfoLine: "F", n, " (Hz)  ", fixed$ (f, 2)
+endfor`)
+ showInfo(point?'Cursor':'Interval means',r.info)
+}
+function updateView(){
+ $('pan').disabled=!sound||view.end-view.start>=sound.duration-1e-8
+ $('pan').value=10000*view.start/(sound?.duration-(view.end-view.start)||1)
+ graph.draw();refreshGrid();sync()
+}
+function viewport(start,size){prevView={...view};
+ if(!sound)return
+ const d=sound.duration;size=Math.min(d,Math.max(.0005,size))
+ view.start=Math.max(0,Math.min(d-size,start));view.end=view.start+size;updateView()
+}
+$('pan').oninput=()=>{let size=view.end-view.start;viewport((sound.duration-size)*$('pan').value/10000,size)}
+$('all').onclick=()=>viewport(0,sound?.duration)
+$('zoom').onclick=()=>view.b>view.a?viewport(view.a,view.b-view.a):message('Drag to select an interval first.')
+for(const [id,k] of [['plus',.5],['minus',2]])$(id).onclick=()=>{
+ let center=view.a===view.b?(view.start+view.end)/2:(view.a+view.b)/2,size=(view.end-view.start)*k
+ viewport(center-size/2,size)
+}
+let audio,source
+function stop(){if(source){source.onended=null;source.stop();source.disconnect();source=null}graph.needle(null);$('play').textContent='▶ Play'}
+async function play(visible=false){
+ if(source){stop();return}if(!sound)return
+ audio??=new AudioContext();await audio.resume()
+ const a=visible?view.start:view.a>=sound.duration?0:view.a,b=visible?view.end:view.b>view.a?view.b:sound.duration
+ const node=source=audio.createBufferSource();node.buffer=sound.buffer;node.connect(audio.destination)
+ const when=audio.currentTime;node.onended=stop;node.start(when,a,b-a);$('play').textContent='■ Stop'
+ function tick(){if(source!==node)return;graph.needle(a+audio.currentTime-when);requestAnimationFrame(tick)}tick()
+}
+$('play').onclick=()=>play();$('visible').onclick=()=>play(true)
+
+function wav(channels,rate){
+ const count=channels.length,len=channels[0].length,size=len*count*2,b=new Uint8Array(44+size),v=new DataView(b.buffer)
+ b.set(encode('RIFF'));b.set(encode('WAVEfmt '),8);b.set(encode('data'),36)
+ for(const [i,n] of [[4,size+36],[16,16],[24,rate],[28,rate*count*2],[40,size]])v.setUint32(i,n,true)
+ for(const [i,n] of [[20,1],[22,count],[32,count*2],[34,16]])v.setUint16(i,n,true)
+ for(let i=0;i<len;i++)for(let c=0;c<count;c++)v.setInt16(44+2*(i*count+c),Math.round(Math.max(-1,Math.min(1,channels[c][i]))*32767),true)
+ return b
+}
+async function make(name,bytes){
+ let ext=name.split('.').pop(),type=ext,text,buffer
+ const head=decode(bytes.slice(0,160))
+ if(/^RIFF....WAVE/s.test(head)||/\.(wav|aiff?|mp3|flac|ogg|opus|m4a|webm|aac|au|aifc)$/i.test(name)){
+  type='Sound'
+  let pcm=bytes
+  if(!head.startsWith('RIFF')){
+   try{pcm=(await runJob('Save as WAV file: "/out/decoded.wav"',[{name:clean(name),bytes}])).files[0][1]}catch{}
+  }
+  let rate=pcm.length>=44&&decode(pcm.slice(0,4))==='RIFF'?new DataView(pcm.buffer,pcm.byteOffset).getUint32(24,true):48000
+  if(rate<8000||rate>96000)rate=48000
+  buffer=await new OfflineAudioContext(1,1,rate).decodeAudioData(pcm.slice().buffer)
+  if(pcm===bytes&&!head.startsWith('RIFF')){
+   bytes=wav(Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i)),buffer.sampleRate);name=stem(name)+'.wav'
+  }
+ }else if(/ooBinaryFile/.test(head)){
+  type=head.match(/ooBinaryFile.[A-Za-z0-9]+/s)?.[0].slice(13).replace(/\d+$/,'')||ext
+  if(type==='Sound'){
+   const r=await runJob('Save as WAV file: "/out/import.wav"',[{name:clean(name),bytes}])
+   return make(stem(name)+'.wav',r.files[0][1])
+  }
+  if(type==='TextGrid'){
+   const r=await runJob('Save as text file: "/out/grid.TextGrid"',[{name:clean(name),bytes}]);text=decode(r.files[0][1]);bytes=encode(text)
+  }
+ }else if(/\.textgrid$/i.test(name)||/Object class = "TextGrid"/.test(head)){
+  type='TextGrid';text=decode(bytes);readTextGrid(text);bytes=encode(text)
+ }else if(!head.includes('\0')){
+  text=decode(bytes);type=head.match(/Object class = "(\w+)/)?.[1]||ext
+ }
+ const o={id:++seq,name:unique(name),bytes,type,text,buffer,duration:buffer?.duration}
+ objects.push(o);return o
+}
+async function result(title,info,files){
+ let added=[]
+ for(const [name,b] of files)added.push(await make(name,b))
+ const o=added.find(o=>o.type==='Sound')||added.at(-1)
+ if(o)activate(o)
+ showInfo(title,String(info||'').replaceAll('\\n','\n')||added.map(o=>o.name).join('\n'))
+ message(title+' · '+added.length+' object'+(added.length===1?'':'s')+' added.')
+}
+$('run').onclick=()=>execute(false)
+$('runPart').onclick=()=>execute(true)
+async function execute(part){
+ const code=$('code'),script=part?code.value.slice(code.selectionStart,code.selectionEnd):code.value
+ if(!script.trim())return message('Highlight script lines first.')
+ const r=await runJob(script,$('preload').checked?objects.filter(o=>selected.has(o.id)):[],objects,$('copies').checked?'all':$('collect').checked)
+ await result('Script',r.info||r.objects,r.files)
+}
+for(const id of ['objInfo','objExport','objBinary'])$(id).onclick=async()=>{
+ const o=focus;if(!o)return message('Choose an object first.')
+ if(id==='objInfo'){
+  const r=await ctx.query(o,'info$ = Info\nwriteInfoLine: info$')
+  showInfo(o.type,r.info);return
+ }
+ const binary=id==='objBinary',r=await ctx.query(o,'Save as '+(binary?'binary':'text')+' file: "/out/object"')
+ download(stem(o.name)+'.'+o.type+(binary?'.bin':'.txt'),new Blob([r.files[0][1]]))
+}
+$('saveInfo').onclick=()=>download('Info.txt',new Blob([$('info').textContent]))
+$('saveScript').onclick=()=>download('Script.praat',new Blob([$('code').value]))
+$('save').onclick=()=>{for(let o of objects)if(selected.has(o.id))download(o.name,new Blob([o.bytes]))}
+$('rename').onclick=()=>{const n=prompt('Object filename',focus.name);if(!n)return;focus.name=unique(n,focus);list();$('name').textContent=sound?.name||'Sound editor';refreshGrid()}
+$('copy').onclick=async()=>activate(await make(focus.name,focus.bytes.slice()))
+$('remove').onclick=()=>{
+ if(!focus)return
+ if(selected.has(sound?.id)){stop();sound=null;view={start:0,end:1,a:0,b:0}}
+ if(selected.has(grid?.id))grid=null
+ for(let i=objects.length-1;i>=0;i--)if(selected.has(objects[i].id))objects.splice(i,1)
+ focus=null;selected.clear();list();refreshSound()
+}
+$('addGrid').onclick=$('newGrid').onclick=()=>{
+ if(!sound)return message('Open a sound first.')
+ addGrid(unique(stem(sound.name)+'.TextGrid'),emptyGrid(sound.duration));bring('editor')
+}
+$('detach').onclick=()=>{grid=null;refreshGrid()}
+for(const id of ['extract','cut','silence','reverse','combine'])$(id).onclick=async()=>{
+ if(!sound)return
+ const buf=sound.buffer,rate=buf.sampleRate,a=Math.round(view.a*rate),b=Math.round(view.b*rate)
+ if(a===b&&!['reverse','combine'].includes(id))return message('Select a time interval first.')
+ let sources=objects.filter(o=>o.buffer&&selected.has(o.id))
+ if(id==='combine'&&(sources.length<2||sources.some(o=>o.buffer.sampleRate!==rate||o.buffer.numberOfChannels!==buf.numberOfChannels)))return message('Select at least two sounds with the same sample rate and channel count.')
+ let channels=Array.from({length:buf.numberOfChannels},(_,ch)=>{
+  const x=buf.getChannelData(ch).slice()
+  if(id==='extract')return x.slice(a,b)
+  if(id==='reverse')(a===b?x:x.subarray(a,b)).reverse()
+  if(id==='silence')x.fill(0,a,b)
+  if(id==='combine'||id==='cut'){
+   const parts=id==='cut'?[x.slice(0,a),x.slice(b)]:sources.map(o=>o.buffer.getChannelData(ch))
+   const y=new Float32Array(parts.reduce((n,p)=>n+p.length,0));let i=0
+   for(let p of parts){y.set(p,i);i+=p.length}return y
+  }
+  return x
+ })
+ if(!channels[0].length)return message('This would leave an empty sound.')
+ await result('Edit',id,[[stem(sound.name)+'_'+id+'.wav',wav(channels,rate)]])
+}
+
+$('project').onclick=()=>{
+ const header=encode(JSON.stringify({format:'Praat Studio 1',items:objects.map(o=>[o.name,o.bytes.length]),code:$('code').value,sound:sound?.name,grid:grid?.name,focus:focus?.name,view}))
+ const size=new Uint8Array(4);new DataView(size.buffer).setUint32(0,header.length,true)
+ download('Session.praatweb',new Blob([size,header,...objects.map(o=>o.bytes)]))
+}
+async function restore(bytes){
+ let i=4+new DataView(bytes.buffer).getUint32(0,true)
+ let h=JSON.parse(decode(bytes.slice(4,i)));if(h.format!=='Praat Studio 1')throw Error('Unknown session format.')
+ const map=new Map()
+ for(const [name,n] of h.items){
+  if(!Number.isSafeInteger(n)||n<0||n>bytes.length-i)throw Error('Invalid session data.')
+  map.set(name,await make(name,bytes.slice(i,i+n)));i+=n
+ }
+ $('code').value=h.code
+ if(map.get(h.sound)?.buffer)activate(map.get(h.sound))
+ if(map.get(h.grid)?.type==='TextGrid')activate(map.get(h.grid))
+ if(h.view&&Number.isFinite(h.view.start)&&Number.isFinite(h.view.end)&&h.view.end>h.view.start){
+  view=h.view;updateView()
+ }
+ focus=map.get(h.focus)||sound||grid;selected=new Set(focus?[focus.id]:[]);list();message('Session opened. Existing objects were kept.')
+}
+async function open(files){
+ let errors=[],added=[]
+ for(let f of files)try{
+  const b=new Uint8Array(await f.arrayBuffer())
+  if(/\.praatweb$/i.test(f.name)){await restore(b);continue}
+  if(/\.praat$/i.test(f.name)&&!decode(b.slice(0,30)).includes('ooBinaryFile')){$('code').value=decode(b);tab('script');continue}
+  added.push(await make(f.name,b))
+ }catch(e){errors.push(f.name+' · '+e.message)}
+ const o=added.find(o=>o.buffer)||added[0]
+ if(o)activate(o)
+ const g=added.find(o=>o.type==='TextGrid')
+ if(g){activate(g);editSelected()}
+ if(errors.length)message(errors.join(' / '),true)
+ else if(added.length)message('Opened '+added.length+' file(s).')
+}
+$('open').onclick=()=>$('upload').click()
+$('upload').onchange=e=>{open([...e.target.files]);e.target.value=''}
+document.ondragover=e=>e.preventDefault()
+document.ondrop=e=>{e.preventDefault();open([...e.dataTransfer.files])}
+function demo(){
+ const rate=22050,x=new Float32Array(rate*2),bands=[[730,1120,2450],[270,2290,3010],[330,870,2240]]
+ let phase=0
+ for(let i=0;i<x.length;i++){
+  const t=i/rate,j=Math.floor(t*1.5),u=t*1.5-j,f=156+40*Math.sin(2.3*t)+9*Math.sin(9*t)
+  phase+=2*Math.PI*f/rate
+  const env=Math.min(1,u*13,(1-u)*8)*(.64+.32*Math.sin(Math.PI*u))
+  for(let k=1;k<=32;k++){
+   const gain=bands[j].reduce((s,b)=>s+Math.exp(-.5*((k*f-b)/95)**2),0)
+   x[i]+=env*Math.sin(phase*k)*(.22/k+.22*gain/Math.sqrt(k))
+  }
+ }
+ return make('Vowels.wav',wav([x],rate)).then(o=>activate(o))
+}
+$('example').onclick=demo
+/* DESKTOP */
+})()

@@ -1,0 +1,50 @@
+body{font:13px 'Segoe UI',Arial,sans-serif;color:#101010;background:#b4c3cd;overflow:hidden;margin:0}
+main,footer,header>div:nth-child(2){display:none!important}header{height:34px;background:#e9e9e9;color:#111;padding:2px 6px;gap:4px;border-bottom:1px solid #929292;flex-wrap:nowrap;overflow-x:auto}header .row{flex-wrap:nowrap;gap:4px}header small,small,.muted{color:#303030}header small{white-space:nowrap}
+body button,body input,body textarea,body select,body .btn,body #rec,.win button{font:13px 'Segoe UI',Arial,sans-serif!important;border:1px solid #aaa!important;color:#111!important;background:linear-gradient(#fafafa,#e4e4e4)!important;border-radius:2px!important;padding:4px 9px!important;box-shadow:none!important;white-space:nowrap}
+body input,body select,body textarea{background:#fff!important}body button:hover,.win button:hover{border-color:#0078d4!important;background:#e3f1ff!important}body button:active,.win button:active,body button[aria-pressed=true]{background:#cee6ff!important}
+#msg{position:fixed;bottom:0;left:0;right:0;max-height:80px;overflow:auto;background:#eee;color:#111;border-top:1px solid #888;padding:4px 10px;font-size:12px;z-index:50000}
+.win{position:absolute;display:flex;flex-direction:column;overflow:hidden;resize:both;min-width:min(360px,97vw);min-height:160px;max-width:100vw;max-height:calc(100vh - 62px);border:1px solid #888;background:#f0f0f0;box-shadow:0 5px 18px #0003;border-radius:5px}
+.win.front{border-color:#425b77;box-shadow:0 8px 26px #0004}.cap{flex:none;height:31px;display:flex;align-items:center;user-select:none;background:#fafafa;color:#505050;padding-left:8px;touch-action:none}
+.front>.cap{background:white;color:#111}.cap strong{font-weight:400;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cap i{display:inline-grid;place-items:center;background:#fff8a8;border:1px solid #8e763d;width:17px;height:17px;margin-right:7px;border-radius:50%;font:bold 13px Georgia;color:#222}
+.cap button,.menus button,.pop button{background:transparent!important;border:0!important;border-radius:0!important;text-align:left}.cap button{width:39px;height:30px;text-align:center;font-size:15px!important}.cap button:last-child:hover{background:#c42b1c!important;color:white!important}
+.menus{display:flex;flex-wrap:wrap;background:#fafafa;border-bottom:1px solid #d6d6d6}.menus button{padding:3px 7px!important}.pop{position:fixed;z-index:60000;background:#f4f4f4;border:1px solid #999;box-shadow:2px 4px 8px #0003;padding:3px;min-width:190px;max-height:80vh;overflow:auto}.pop button{display:flex;width:100%;justify-content:space-between;gap:25px;padding:5px 16px!important}.pop hr{margin:3px}
+.body{overflow:auto;min-height:0;flex:1;padding:8px}.body>.card{border:none;background:transparent;border-radius:0;box-shadow:none;padding:0}.body p,.body small{font-size:12px}.body h2{font-size:14px}.win.full{inset:34px 0 0!important;width:100vw!important;height:calc(100vh - 60px)!important;resize:none}
+#objectsWin .body{display:grid;grid-template-columns:minmax(160px,1fr) 174px;gap:9px}#objLeft{display:flex;flex-direction:column;min-width:0;gap:5px}
+#list{background:white;border:1px solid #838383;margin:0;flex:1;max-height:none;min-height:110px;padding:1px}#list button{padding:2px 4px!important;border:0!important;border-radius:0!important;background:white!important;overflow:hidden;text-overflow:ellipsis;font-size:14px!important}#list button.on{background:#0078d7!important;color:white!important}#list button:hover:not(.on){background:#e5f3ff!important}#list button small{display:inline;text-transform:none;font:inherit;color:inherit;margin-right:6px}
+#actions{display:flex;flex-direction:column;gap:4px;overflow:auto;padding-top:23px}#actions button{text-align:center}#actions hr{width:100%;margin:1px}#objLeft .row{gap:3px}#objLeft .row button{flex:1}
+#editorWin .body{padding:0 5px;background:#e6e6e6}#editor{padding:0}#editor>div:first-child{display:none}#surface{border:1px solid #888;background:white}#surface>svg{height:clamp(220px,40vh,550px)}#editorWin.full #surface>svg{height:51vh}#layers{margin:3px 0;gap:8px}#layers label{font-weight:400}#time{color:#aa0000}#pan{margin:0;flex:1;width:auto}#zoomBar{display:flex;gap:2px;margin:4px 0}#zoomBar button{padding:3px 11px!important}#bars{display:grid;gap:2px}#bars button{padding:2px!important;font-size:12px!important}
+#grid .tg svg{background:white}#grid .tg .edit input{font:20px 'Segoe UI',sans-serif!important}#grid .tg .bar{margin:3px 0}#grid .tg .status{display:none}
+#code,#info{font:15px/1.5 Consolas,monospace;color:#111;background:#fff;border-radius:0;max-height:none}#info{margin:5px 0;min-height:220px;padding:8px}#code{height:45vh}
+#panels,.body [class*=panel],.body .syn{color:#111}#pictureWin .body{padding:0}#pictureWin{background:#eee}#shortcutTable td{padding:3px 16px;border-bottom:1px solid #ccc}#shortcutTable{border-collapse:collapse;background:white}
+body.detached .win{inset:0!important;width:100vw!important;height:100vh!important;max-height:100vh;resize:none;border:none}body.detached .cap{display:none}
+@media(max-width:720px){.win{max-width:100vw}#objectsWin .body{grid-template-columns:1fr 135px}#actions button{white-space:normal}header{width:100vw}#surface>svg{height:240px}}
+
+
+#editor:has(#grid:not([hidden])) #surface>svg{height:clamp(190px,32vh,440px)}
+#editor #grid .tg{display:flex;flex-direction:column}
+#grid .tg>svg{order:-3}#grid .ipa-palette{order:-2;margin:1px 0;padding:3px;border-radius:0;background:white}
+#grid .ipa-palette .ipa-key{font:21px 'Segoe UI',sans-serif!important;min-width:32px;padding:2px!important}
+#grid .ipa-groups{max-height:225px;overflow:auto}
+#grid .ipa-palette[open]{border:1px solid #888}
+#editor .edit{display:flex;align-items:center;gap:5px;padding:4px 0}
+#editor .edit input{flex:1;min-width:0;font:20px 'Segoe UI',sans-serif!important}
+#editor:not(:has(#grid:not([hidden])))>.edit{display:none}
+#extra svg{max-width:100%;height:auto}
+#list button{display:flex;gap:3px}#list button small{font-size:14px!important}
+#editorWin .body{container-type:size}#editor #surface>svg{height:clamp(225px,calc(100cqh - 220px),900px)}
+#editor:has(#grid:not([hidden])) #surface>svg{height:clamp(180px,calc(100cqh - 440px),620px)}
+#editor .tg .bar{gap:3px}#editor .tg .bar button{padding:3px 6px!important}
+#objectsWin .body{min-height:0}#objLeft{min-height:0}
+#pictureWin .body{background:#bbb}
+#editorWin .body .tg svg text{fill:#111}
+
+
+#editor{display:flex;flex-direction:column}
+#editor>#grid:not([hidden]),#editor #grid .tg{display:contents}
+#editor #layers{order:-6}#editor .tg>.edit{order:-5}#editor #surface{order:-4}
+#editor #grid .tg>svg{order:-3}
+#editor #grid .ipa-palette{order:-2}
+#editor #grid .tg .bar{order:1}
+#editor #grid .tg>.edit input{font:19px 'Segoe UI',sans-serif!important}
+#editor #grid .tg>.edit{margin:0}
+
