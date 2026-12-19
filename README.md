@@ -4,6 +4,8 @@ An independent browser desktop for phonetics, powered by Praat compiled to WebAs
 
 Open a sound, record from the microphone, annotate a TextGrid, analyze pitch and formants, manipulate speech, run a Praat script, or draw a figure. Save your session before closing. Use **Keys** to rebind controls and **Create figure…** for publication exports. The desktop includes [FastTrack](https://github.com/santiagobarreda/FastTrack/tree/999e3367f47484f7e26e3d8ba7e04b2995384da5) by Santiago Barreda for single-sound formant analysis under its [MIT license](work/fasttrack/LICENSE). Open the editor’s Formant menu to analyse a selection, compare candidates, export measurements and overlay the winning tracks. Arbitrary plugin installation and OS-specific script commands are unsupported.
 
+Select objects in the desktop and choose **Native commands…** to search Praat’s registered actions. The browser builds parameter dialogs from the loaded engine and shows the generated script line. Modifications produce copies. The desktop and Studio inspectors both plot native analysis frames and export the complete data as TSV.
+
 ![TextGrid editor and IPA keyboard](docs/Desktop-IPA.png)
 
 Both interfaces offer local IndexedDB recovery and cancellable worker tasks. FastTrack reports completed candidates. To check the formant scores and CSV against a native build, run `node work/test-fasttrack-parity.mjs /path/to/praat_barren` from the repository root. The engine fork runs this comparison on the pinned web revision.
@@ -41,6 +43,6 @@ Main publishes production. Pushes to other branches of this repository create pr
 
 ## Source and licensing
 
-GPL v3 or later. See [COPYING](COPYING). Praat is by Paul Boersma, David Weenink and contributors. This project uses the forked Praat 7.0.04beta1 (WASM) runtime. The matching [engine source and Makefile.wasm](https://github.com/Koooper/praat.github.io/tree/6f9de4305ae4ff059ae4166189729edfcaa76c7b) are maintained separately. The included engine is unmodified. The build adapts the JavaScript loader to run in a browser worker. Third-party notices and licenses remain applicable.
+GPL v3 or later. See [COPYING](COPYING). Praat is by Paul Boersma, David Weenink and contributors. This project uses the forked Praat 7.0.04beta1 (WASM) runtime. The matching [engine source and Makefile.wasm](https://github.com/Koooper/praat.github.io/tree/673b68b3a2633b7eefce1dd56a7961324260113c) are maintained separately. The included engine is unmodified. The build adapts the JavaScript loader to run in a browser worker. Third-party notices and licenses remain applicable.
 
 The desktop sources and tests live in work/. The earlier Studio interface is preserved in studio/work/. The deployment build emits only static site assets into dist/.

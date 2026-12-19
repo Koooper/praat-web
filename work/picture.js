@@ -411,9 +411,9 @@ window.pictureUI = function (root, ctx, getSVG) {
           if(tiers.length>6)throw Error('Choose a TextGrid with up to six tiers.');
           return {o,start:xmin,end:xmax,tiers};
         }
-        const {rows}=await window.samplePictureObject(ctx,o);
+        const {rows,start,end}=await window.samplePictureObject(ctx,o);
         if(!rows.length)throw Error('No data in '+o.name);
-        return {o,rows,start:rows[0][0],end:rows.at(-1)[0]};
+        return {o,rows,start,end};
       }));
       if(token!==request)return;
       const start=Math.min(...next.map(p=>p.start)),end=Math.max(...next.map(p=>p.end));
@@ -436,6 +436,9 @@ window.pictureUI = function (root, ctx, getSVG) {
     const inches=+field('Width').value, theme=field('Style').selectedIndex;
     const W=inches===7?900:540, H=210, top=field('Title').value?53:10, height=top+H*plots.length+60;
     const L=93,R=W-32, X=t=>L+(R-L)*(t-a)/(b-a);
+    pixels=Math.round(inches*parseInt(field('Res').value));
+    const plotPixels=Math.ceil(pixels*(R-L)/W);
+    let drawnFrames=0;
     const colors=theme===1?['#111','#555','#888']:['#145a88','#be4b12','#00775e'];
     const fontSize=theme===2?20:16;
     const image=svg('svg',{viewBox:`0 0 ${W} ${height}`,width:inches+'in',height:height*inches/W+'in','font-family':theme===1?'Times New Roman, serif':'Arial, sans-serif','font-size':fontSize,fill:'#16191d'});
@@ -461,7 +464,8 @@ window.pictureUI = function (root, ctx, getSVG) {
       else if(kind==='Spectrogram'){
         low=0;high=Math.min(5000,o.buffer.sampleRate/2);unit='Frequency (Hz)';
       }else if(rows){
-        data=rows.filter(r=>r[0]>=a&&r[0]<=b);
+        data=window.pictureFrameRows(rows,a,b,plotPixels);
+        if(kind!=='PointProcess')drawnFrames+=data.length;
         unit={Pitch:'F0 (Hz)',Intensity:'Level (dB)',Harmonicity:'HNR (dB)',Formant:'F1–3 (Hz)',PointProcess:'Pulses'}[kind];
         low=Infinity;high=-Infinity;
         for(const row of data)for(const val of row.slice(1))if(Number.isFinite(val)){low=Math.min(low,val);high=Math.max(high,val)}
@@ -521,13 +525,15 @@ window.pictureUI = function (root, ctx, getSVG) {
       }else if(kind==='PointProcess'){
         path(data.map(([t])=>'M'+X(t).toFixed(2)+' '+y+'v159').join(''),colors[0]);
       }else for(let j=1;j<data[0].length;j++){
-        let d='',move=true;
+        let d='',move=true,isolated=false;
         for(const row of data){
-          if(!Number.isFinite(row[j])){move=true;continue}
+          if(!Number.isFinite(row[j])){if(isolated)d+='h0';move=true;isolated=false;continue}
           d+=(move?'M':'L')+X(row[0]).toFixed(2)+' '+Y(row[j]).toFixed(2);
+          isolated=move;
           move=false;
         }
-        path(d,colors[j-1],2);
+        if(isolated)d+='h0';
+        if(d)image.append(svg('path',{d,stroke:colors[j-1],'stroke-width':2,'stroke-linecap':'round',fill:'none'}));
       }
       path(`M${L} ${y}V${base}H${R}`,'#272e35',1.4);
       if(!p.tiers&&kind!=='PointProcess'&&low<=high)for(const v of [low,(low+high)/2,high]){
@@ -543,8 +549,7 @@ window.pictureUI = function (root, ctx, getSVG) {
     label((L+R)/2,height-12,field('Time').value);
     preview=image;
     field('Paper').replaceChildren(image);
-    pixels=Math.round(inches*parseInt(field('Res').value));
-    field('Status').textContent=[pixels+' × '+Math.round(height/W*pixels)+' px',panels.some(p=>p.o.buffer?.numberOfChannels>1)?'Channel 1':'',type&&!field('Type').disabled?'FFT · 5 ms · 50 dB':'',panels.some(p=>p.rows&&p.o.type!=='PointProcess')?'501 samples per analysis':''].filter(Boolean).join(' · ');
+    field('Status').textContent=[pixels+' × '+Math.round(height/W*pixels)+' px',panels.some(p=>p.o.buffer?.numberOfChannels>1)?'Channel 1':'',type&&!field('Type').disabled?'FFT · 5 ms · 50 dB':'',drawnFrames?drawnFrames+' native frames plotted':''].filter(Boolean).join(' · ');
     field('PNG').disabled=field('SVG').disabled=false;
   }
   field('Builder').oninput=refreshFigure;

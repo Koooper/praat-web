@@ -162,6 +162,15 @@ function sync(){
  const act=(t,f)=>actions.append(button(t,f)),sub=(t,items)=>act(t+'  ▸',e=>menu(e.currentTarget,items))
  if(!focus)return
  const chosen=objects.filter(o=>selected.has(o.id))
+ if(nativeActions.length)act('Native commands…',()=>{
+  const doc=actions.ownerDocument
+  NativeRegistry.open(nativeActions,chosen,action=>{
+   NativeForm.open(action,chosen,async (script,modify)=>{
+    const r=await runJob(script,chosen,chosen,{native:true,includeInputs:modify},action.title)
+    await result(action.title,r.info,r.files)
+   },doc,jobFailure)
+  },doc)
+ })
  if(chosen.some(o=>pictureDesk.supports(o)))act("Create figure…",()=>{bring("picture");pictureDesk.figure()})
  if(chosen.some(o=>o.buffer||o.type==='TextGrid')){
   act('View & Edit',editSelected)

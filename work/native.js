@@ -1,3 +1,20 @@
+// Keep the native bytes for analysis and export. Only playback and the waveform
+// need Web Audio's single-precision channel arrays.
+function nativeSoundBuffer(bytes){
+ const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.length),base=13+bytes[12]
+ const length=d.getInt32(base+16),sampleRate=1/d.getFloat64(base+20),numberOfChannels=d.getInt32(base+52)
+ if(length<=0||numberOfChannels<=0||base+72+length*numberOfChannels*8!==bytes.length)
+  throw Error('Unrecognized Sound format.')
+ if(sampleRate<8000||sampleRate>96000||numberOfChannels>32)return null
+ const buffer=new AudioBuffer({length,sampleRate,numberOfChannels})
+ let pos=base+72
+ for(let c=0;c<numberOfChannels;c++){
+  const data=buffer.getChannelData(c)
+  for(let i=0;i<length;i++,pos+=8)data[i]=d.getFloat64(pos)
+ }
+ return buffer
+}
+
 // Matrix version 2 is stored as a SampledXY header followed by big-endian doubles.
 function spectrogramImage(bytes,start,end,top,range){
  const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.length),base=13+bytes[12]

@@ -1,0 +1,35 @@
+#nativeRegistry {
+  width: min(520px, 96vw);
+  height: min(610px, 90dvh);
+  padding: 12px;
+  border: 1px solid #425b77;
+  border-radius: 5px;
+  background: #f0f0f0;
+  color: #111;
+  box-shadow: 0 8px 26px #0004;
+}
+#nativeRegistry[open] {display: flex; flex-direction: column; gap: 7px}
+#nativeRegistry::backdrop {background: #14203140}
+#nativeRegistry h2 {font-size: 16px}
+#nativeRegistry .registry-selection {white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none}
+#nativeRegistry .registry-controls {display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 6px}
+#nativeRegistry .registry-results {overflow: auto; flex: 1; background: white; border: 1px solid #838383}
+#nativeRegistry h3 {margin: 0; padding: 5px 9px; background: #e7edf4; font-size: 13px; font-weight: 600}
+#nativeRegistry .registry-results button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none !important;
+  border-radius: 0 !important;
+  background: white !important;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#nativeRegistry .registry-results button:hover {background: #e5f3ff !important}
+#nativeRegistry .registry-results button:focus-visible {background: #0078d7 !important; color: white !important; outline-offset: -2px; outline-color: #004f8f}
+#nativeRegistry p {padding: 5px 9px}
+#nativeRegistry .registry-bar {display: flex; align-items: center; justify-content: space-between}
+#nativeRegistry .registry-bar button {min-width: 80px}
+@media (max-width: 420px) {
+  #nativeRegistry .registry-bar small {display: none}
+}

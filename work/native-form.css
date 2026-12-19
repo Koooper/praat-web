@@ -1,0 +1,30 @@
+#nativeForm {
+  width: min(510px, 96vw);
+  padding: 14px;
+  background: #f0f0f0;
+  color: #111;
+  border: 1px solid #425b77;
+  box-shadow: 0 8px 26px #0004;
+  border-radius: 5px;
+}
+#nativeForm::backdrop {background: #14203140}
+#nativeForm form {display: flex; flex-direction: column; gap: 9px; max-height: 82dvh; overflow-wrap: anywhere}
+#nativeForm h2 {font-size: 16px}
+#nativeForm form > div:first-of-type {white-space: nowrap; overflow: hidden; text-overflow: ellipsis}
+#nativeForm .native-fields {display: grid; gap: 7px; overflow: auto; padding: 4px}
+#nativeForm label {display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: center}
+#nativeForm .native-pair {display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 6px; align-items: center}
+#nativeForm .native-pair > * {min-width: 0}
+#nativeForm label input[type=checkbox] {justify-self: start; margin: 0}
+#nativeForm .native-fields small {display: block; color: #555}
+#nativeForm code {white-space: pre-wrap; overflow: auto; background: white; border: 1px solid #aaa; padding: 7px; max-height: 6em}
+#nativeForm .native-buttons {display: flex; gap: 6px; justify-content: flex-end}
+#nativeForm button {min-width: 72px}
+#nativeForm [type=reset] {margin-right: auto}
+#nativeForm [type=submit] {border-color: #0078d4 !important; background: #e3f1ff !important}
+@media (max-width: 420px) {
+  #nativeForm .native-pair {grid-template-columns: repeat(2, minmax(0, 1fr))}
+  #nativeForm .native-pair span {grid-column: span 2}
+  #nativeForm label {grid-template-columns: minmax(0, 1fr); gap: 3px}
+  #nativeForm button {min-width: 0}
+}

@@ -27,7 +27,7 @@ function workerJobText(state,id){
  const index=state.queue.findIndex(job=>job.id===id)
  return index<0?'':('Waiting for engine · Queue position '+(index+1))
 }
-function createWorkerController({source,status,cancelButton,notify=()=>{}}){
+function createWorkerController({source,status,cancelButton,notify=()=>{},onRegistry=()=>{}}){
  let worker=null,phase='stopped',task=null,queue=[],sequence=0,started=0,sourceUrl=null
  const listeners=new Set()
  const snapshot=()=>({phase,active:task?{id:task.id,label:task.label,candidate:task.candidate,elapsed:Date.now()-started}:null,queue:queue.map(({id,label})=>({id,label})),startingElapsed:phase==='starting'?Date.now()-started:0})
@@ -59,7 +59,7 @@ function createWorkerController({source,status,cancelButton,notify=()=>{}}){
     if(data.fatal){current.onerror({message:data.fatal});return}
     if(data.ready){
      if(sourceUrl){URL.revokeObjectURL(sourceUrl);sourceUrl=null}
-     phase='ready';pump();return
+     phase='ready';pump();onRegistry(data.registry);return
     }
     if(!task)return
     if(data.candidate){task.candidate=data.candidate;update();return}

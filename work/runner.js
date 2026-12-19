@@ -25,16 +25,21 @@ self.onmessage=async ({data:{script,inputs,load,collect}})=>{
  let warnings=[]
  if(collect)for(const line of objects.trim().split('\n')){
   const [id,type,...parts]=line.split(' ')
-  if(!id||(collect!=='all'&&ids.includes(+id)))continue
+  if(!id||(collect!=='all'&&!collect.includeInputs&&ids.includes(+id)))continue
   const name=(parts.slice(1).join(' ')||type).replace(/[^\p{L}\p{N}_.-]/gu,'_')
-  const ext=type==='Sound'?'wav':type
+  const wav=type==='Sound'&&!collect.native
+  const ext=wav?'wav':type
   try{
    p.selectObject(+id)
-   p.executeScript((type==='Sound'?'Save as WAV file':type==='TextGrid'?'Save as text file':'Save as binary file')+': "/tmp/keep"\n')
+   p.executeScript((wav?'Save as WAV file':type==='TextGrid'?'Save as text file':'Save as binary file')+': "/tmp/keep"\n')
    files.push([name+'.'+ext,p.FS.readFile('/tmp/keep')])
   }catch(e){warnings.push('Could not keep '+line+': '+String(e))}
  }
  postMessage({info:info+(warnings.length?'\n'+warnings.join('\n'):''),objects,files})
  }catch(e){postMessage({error:String(e)})}
 }
-postMessage({ready:true})
+// Read once per worker. Subsequent jobs use fresh modules and need no metadata.
+let registry
+try{registry=JSON.parse(first.commandRegistry())}
+catch(e){console.warn('Native command registry unavailable',e)}
+postMessage({ready:true,registry})

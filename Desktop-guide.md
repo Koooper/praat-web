@@ -18,9 +18,19 @@ Use Open to import audio, annotation files, scripts, native analysis objects or 
 
 Analysis commands open a parameter form. Run analysis creates objects and displays results in Info. Inspect shows graphs for the core acoustic classes and tiers. For other readable classes the inspector shows searchable native fields. The Query menu exposes the serialized data. The browser does not duplicate every specialized native class editor.
 
+### Native commands
+
+Select one or more objects and choose **Native commands…**. Search by name or group. Use the arrow keys and Enter to choose a command, or press Escape to cancel. For example, select a Sound, search for **To Intensity...**, set the pitch floor and press **Run**. Select the new Intensity object and search for **Get mean...** to choose an averaging method.
+
+Praat supplies the selection rules, labels, choices and declared defaults. Check the script preview before running a form. Some desktop dialogs change their defaults based on the current selection. The browser starts from the declared values each time. Enter numeric values directly. For channel lists use spaces or ranges such as `1:2`.
+
+Queries appear in Info. Conversions and modifications add objects, leaving originals intact. Native Sound results retain their binary samples and time domain for Praat commands and export. The waveform editor uses time relative to the beginning of the recording. Editing samples in that editor produces a WAV.
+
+The list covers scriptable queries, conversions, combinations and modifications. It omits hidden and deprecated aliases, unsupported forms, file commands and GUI actions. A command may have further requirements on the contents of the selected objects. The engine reports those when you run it.
+
 ## Picture
 
-Select one or more objects and choose **Create figure…**, or use **File → Create figure…** in the editor. Adjust the time range, panel names, title and style in the live preview. Use the 3.5 or 7 inch preset and save SVG or a 300 or 600 dpi PNG. Sound, TextGrid, Pitch, Formant, Intensity, Harmonicity and PointProcess share a time axis across up to six panels. Waveforms and spectrograms use channel 1. SVG embeds the spectrogram as a raster. Continuous analysis panels sample 501 time points.
+Select one or more objects and choose **Create figure…**, or use **File → Create figure…** in the editor. Adjust the time range, panel names, title and style in the live preview. Use the 3.5 or 7 inch preset and save SVG or a 300 or 600 dpi PNG. Sound, TextGrid, Pitch, Formant, Intensity, Harmonicity and PointProcess share a time axis across up to six panels. Waveforms and spectrograms use channel 1. SVG embeds the spectrogram as a raster. Analysis panels use native Praat frames. Dense plots keep peaks and gaps at the chosen output resolution. The inspector’s TSV export keeps all frames, including undefined values as blank cells. PointProcess exports retain the original event times.
 
 Choose **Classic** to return to the manual drawing tools. Use Draw from Objects or the editor File menu. Drag on the Picture sheet to set the viewport, then draw another plot to combine panels. The Picture menus control viewport selection, fonts, pen, margins, world coordinates, drawing commands and export. Save as SVG or PNG crops to the viewport. Undo removes the latest picture layer. Save pictures separately before closing the app.
 
@@ -57,4 +67,4 @@ For tests install desktop Chrome and playwright-core 1.66.1 in the source root. 
     cd work
     node test-desktop.cjs
 
-GPL version 3 or later. See COPYING. Praat by Paul Boersma, David Weenink and contributors. This is an independent browser interface using the forked Praat 7.0.04beta1 (WASM) engine. The matching C++ source is available from https://github.com/Koooper/praat.github.io at 6f9de4305ae4ff059ae4166189729edfcaa76c7b. See Makefile.wasm in that tree. The bundle adapts the JavaScript loader and embeds the unmodified WASM binary.
+GPL version 3 or later. See COPYING. Praat by Paul Boersma, David Weenink and contributors. This is an independent browser interface using the forked Praat 7.0.04beta1 (WASM) engine. The matching C++ source is available from https://github.com/Koooper/praat.github.io at 673b68b3a2633b7eefce1dd56a7961324260113c. See Makefile.wasm in that tree. The bundle adapts the JavaScript loader and embeds the unmodified WASM binary.

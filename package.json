@@ -5,7 +5,7 @@
   "license": "GPL-3.0-or-later",
   "scripts": {
     "build": "node build.cjs",
-    "test": "node work/test-progress.cjs && node work/test-progress-ui.cjs && node work/test-autosave.cjs && node work/test-renderers.mjs && node work/test-picture.cjs && node work/test-figure.cjs && node work/test-shortcuts.cjs && node work/test-fasttrack.cjs && node work/test-annotation.cjs && cd work && node test-desktop.cjs && node test-pages.cjs",
+    "test": "node work/test-progress.cjs && node work/test-progress-ui.cjs && node work/test-autosave.cjs && node work/test-registry.cjs && node work/test-native-commands.cjs && node work/test-renderers.mjs && node work/test-object-plot.mjs && node work/test-picture.cjs && node work/test-figure.cjs && node work/test-shortcuts.cjs && node work/test-fasttrack.cjs && node work/test-annotation.cjs && cd work && node test-desktop.cjs && node test-pages.cjs",
     "test:studio": "cd studio && node work/test-analyses.cjs && node work/test-integration-synth.cjs && node work/test-studio.cjs"
   },
   "devDependencies": { "playwright-core": "1.66.1", "wrangler": "4.176.0" }

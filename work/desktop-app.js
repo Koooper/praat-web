@@ -7,7 +7,12 @@ window.addEventListener('unhandledrejection',e=>{e.preventDefault();if(e.reason?
 const download=(name,blob)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 const objects=[]
 let sound=null,grid=null,focus=null,selected=new Set(),seq=0,view={start:0,end:1,a:0,b:0}
-const engine=createWorkerController({source:()=>$('engine').textContent,status:$('status'),cancelButton:$('cancel'),notify:message})
+let nativeActions=[]
+const engine=createWorkerController({source:()=>$('engine').textContent,status:$('status'),cancelButton:$('cancel'),notify:message,
+ onRegistry(registry){
+  nativeActions=registry?.version===1?registry.actions.filter(NativeForm.supports):[]
+  sync()
+ }})
 function boot(){engine.start()}
 function runJob(script,load=[],inputs=load,collect=false,label){return engine.run(script,load,inputs,collect,label)}
 function run(script,blank=false){if(!blank&&!sound)throw Error('Select a sound first.');return runJob(script,blank?[]:[sound])}
@@ -173,8 +178,11 @@ async function make(name,bytes){
  }else if(/ooBinaryFile/.test(head)){
   type=head.match(/ooBinaryFile.[A-Za-z0-9]+/s)?.[0].slice(13).replace(/\d+$/,'')||ext
   if(type==='Sound'){
-   const r=await runJob('Save as WAV file: "/out/import.wav"',[{name:clean(name),bytes}])
-   return make(stem(name)+'.wav',r.files[0][1])
+   if(head.startsWith('ooBinaryFile\x07Sound 2'))buffer=nativeSoundBuffer(bytes)
+   if(!buffer){
+    const r=await runJob('Save as WAV file: "/out/import.wav"',[{name:clean(name),bytes}])
+    buffer=await new OfflineAudioContext(1,1,48000).decodeAudioData(r.files[0][1].slice().buffer)
+   }
   }
   if(type==='TextGrid'){
    const r=await runJob('Save as text file: "/out/grid.TextGrid"',[{name:clean(name),bytes}]);text=decode(r.files[0][1]);bytes=encode(text)
