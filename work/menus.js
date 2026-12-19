@@ -6,7 +6,7 @@ for(const [id,name] of [['all','all'],['plus','in'],['minus','out'],['zoom','sel
 mount(zoomBar,button('bak',back),$('pan'),$('play'),$('visible'))
 $('grid').after(bars,zoomBar)
 const winMenu=()=>[...Object.keys(wins).map(id=>[wins[id].querySelector('strong').textContent,()=>bring(id)]),[],['Detach this window',()=>popout(front)],['Close',()=>closeWindow(front)]]
-const help=[['Keyboard shortcuts...',()=>bring('prefs')],['Praat manual',()=>window.open('https://www.fon.hum.uva.nl/praat/manual/Intro.html','_blank','noopener')],['About Praat',()=>showInfo('About','Praat browser desktop\nPraat by Paul Boersma and David Weenink\npraat-wasm 6.4.6200 · GPL v3 or later')]]
+const help=[['Keyboard shortcuts...',()=>bring('prefs')],['Praat manual',()=>window.open('https://www.fon.hum.uva.nl/praat/manual/Intro.html','_blank','noopener')],['About Praat',()=>showInfo('About','Praat browser desktop\nPraat by Paul Boersma and David Weenink\nPraat 7.0.04beta1 (WASM) · GPL v3 or later')]]
 const files=[['Read from file...',tap('open')],['Open Praat script...',tap('open')],['Open session...',tap('open')]]
 const saveMenu=[['Save selected file...',tap('save')],['Save as text file...',tap('objExport')],['Save as binary file...',tap('objBinary')],[],['Save session...',tap('project')]]
 const gridAct=a=>()=>window.gridKey(a)

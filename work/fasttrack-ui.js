@@ -25,9 +25,10 @@ function openFastTrack(o,results=false){
  #ftDialog .ftError{color:#962018;white-space:pre-wrap}
  </style><h2>FastTrack</h2><p></p><div class="ftPanel"></div>`
  const panel=d.querySelector('.ftPanel')
+ let pending=null
  d.querySelector('p').textContent=o.name
  doc.body.append(d)
- d.onclose=()=>d.remove()
+ d.onclose=()=>{pending?.cancel();d.remove()}
  const range=o===sound&&view.b>view.a?[view.a,view.b]:null
  const revision=o.revision
  function show(ft){
@@ -65,7 +66,8 @@ function openFastTrack(o,results=false){
  <label>Tracking method<select name="method"><option value="burg">Burg</option><option value="robust">Robust</option></select></label>
  ${number('Time step (ms)','step',2,0.5,20,0.5)}
  <label>Heuristics<select name="heuristics"><option value="1">FastTrack defaults</option><option value="0">Off</option></select></label></div>
- <p class="ftError" role="alert"></p>
+  <p class="ftError" role="alert"></p>
+ <div class="ftProgress" hidden><p class="ftStatus" aria-live="off"></p><button type="button" class="ftStop">Stop analysis</button></div>
  <small>FastTrack by Santiago Barreda · 2021</small>
  <div class="ftActions"><button type="button">Close</button><button class="primary" id="ftRun">Analyse</button></div></form>`
  const form=panel.querySelector('form'),runButton=form.querySelector('#ftRun')
@@ -86,8 +88,13 @@ function openFastTrack(o,results=false){
   if((end-start)*1000/step*steps>300000)return error.textContent='For browser memory, select a shorter interval or reduce the candidate count.'
   Object.assign(opts,{start,end})
   runButton.disabled=true;runButton.textContent='Analysing…';error.textContent=''
+  const progress=form.querySelector('.ftProgress'),status=form.querySelector('.ftStatus')
+  pending=runJob(fastTrackScript(opts),[o],undefined,false,'FastTrack formant analysis · '+steps+' candidates')
+  progress.hidden=false
+  form.querySelector('.ftStop').onclick=()=>pending?.cancel()
+  const unsubscribe=engine.subscribe(state=>{status.textContent=workerJobText(state,pending?.jobId)||'Finishing analysis…'})
   try{
-   const {info,files}=await runJob(fastTrackScript(opts),[o])
+   const {info,files}=await pending
    if(!objects.includes(o)||o.revision!==revision)throw Error('Sound changed. Please analyse the new selection.')
    const [[cutoff],...scores]=info.trim().split(/\r?\n/).map(line=>line.trim().split(/\s+/).map(Number))
    const csv=new Map(files).get('tracks.csv')
@@ -102,6 +109,7 @@ function openFastTrack(o,results=false){
    message('FastTrack · '+cutoff+' Hz · Formant and Table added.')
    show(o.fastTrack)
   }catch(err){error.textContent=err.message;runButton.disabled=false;runButton.textContent='Analyse'}
+  finally{unsubscribe();pending=null;progress.hidden=true}
  }
  d.showModal()
 }

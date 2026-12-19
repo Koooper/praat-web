@@ -2,6 +2,12 @@
 
 Open Praat.html in desktop Chrome. The engine and interface are embedded and work offline. If you already have the old page open, save your session before refreshing. The earlier layout remains available as Praat-Studio.html.
 
+## Local recovery and computation
+
+Autosave stores a recovery draft in this browser’s IndexedDB, including audio, TextGrids, other objects, the script, selection and time view. Look for **Recovery saved locally** before closing. On reload, **Restore** brings back the draft and **Discard** lets you start over. The page pauses automatic writes while that decision is pending. Expand the recovery indicator to disable saving or clear the stored copy. Clearing also disables autosave. Use Save session for a portable backup. Clearing site data, private browsing or browser storage limits can remove drafts. Desktop and Studio keep separate drafts.
+
+The engine bar shows elapsed time and queued tasks. FastTrack reports each ceiling it finishes scoring. Other scripts may run without reporting intermediate results. **Stop task** restarts the worker, keeping later jobs queued. Unsaved results of the interrupted command are lost.
+
 ## Windows
 
 Objects and Picture open independently. Drag a title bar, resize from the lower-right corner, double-click the title bar to maximize, or use ↗ for a separate browser window. Allow pop-ups for the local page if needed. Dock returns that window to the main page. Keep the main page open. Closing a panel hides it; the top strip and Windows menu reopen it. Save a session before leaving the page.
@@ -20,7 +26,9 @@ Choose **Classic** to return to the manual drawing tools. Use Draw from Objects 
 
 ## Keyboard
 
-Open **Keys** and pick Praat or Modern. Choose **Assign** and press a shortcut, or click the capture area with the mouse button you want to use. Clear conflicting assignments first. Changes are stored in this browser per profile. Some browser and system commands cannot be intercepted. If a mouse button performs browser navigation, try a modifier with it. Text editing fields retain ordinary typing, selection and clipboard commands. Praat uses Tab for playback, Shift+Tab for the visible window, Ctrl+I and Ctrl+O for zoom, Ctrl+N for the selection and Ctrl+A to show all. Modern uses Space, Shift+Space, Ctrl+=, Ctrl+-, Z and Home. Browser or OS shortcuts may take priority. Escape stops playback. In Objects, Enter opens the selection and Ctrl+A selects all. In Script, Ctrl+R runs a trusted script. Native GUI scripts, external programs and arbitrary plugin installation are outside this build.
+Open **Keys** and pick Praat or Modern. Click a displayed shortcut and press a key combination, or click the capture area with the desired mouse button. Double-click a shortcut to clear it. Use Clear or Reset for keyboard access, or Reset profile to restore all defaults. Escape or Tab cancels assignment. Changes are stored in this browser per profile. Clear conflicting assignments first. Some browser and system commands may take priority. Text fields retain ordinary typing, selection and clipboard commands.
+
+The Praat profile uses Ctrl+Alt+Space for playback, Ctrl+Alt+Shift+Space for the visible window, Ctrl+Alt+I and Ctrl+Alt+O for zoom, Ctrl+Alt+N for the selection and Ctrl+Alt+A to show all. Modern uses Space, Shift+Space, Ctrl+Alt+=, Ctrl+Alt+-, Z and Home. Escape stops playback. In Objects, Enter opens the selection and Ctrl+Alt+A selects all. In Script, Ctrl+Alt+R runs a trusted script and Ctrl+Alt+S saves it. Ctrl+Alt+Shift+S saves a session. Native GUI scripts, external programs and arbitrary plugin installation are outside this build.
 
 ## FastTrack
 
@@ -32,7 +40,7 @@ The desktop bundle includes Santiago Barreda’s [FastTrack](https://github.com/
 
 ## IPA
 
-Click at a time and press Enter to add a boundary or point. Type into the field above the waveform. Ctrl+Space toggles the IPA keyboard. Search by Unicode name, symbol or Praat code. Click to insert at the caret or replace the highlighted text. Type a backslash followed by sw for schwa. Alt+arrows move between tiers and intervals. Export long or short TextGrid from the editor.
+Click at a time and press Enter to add a boundary or point. Type into the field above the waveform. Ctrl+Alt+K toggles the IPA keyboard. Search by Unicode name, symbol or Praat code. Click to insert at the caret or replace the highlighted text. Type a backslash followed by sw for schwa. Shift+arrows move between tiers and intervals. Export long or short TextGrid from the editor.
 
 ## Source
 
@@ -49,4 +57,4 @@ For tests install desktop Chrome and playwright-core 1.66.1 in the source root. 
     cd work
     node test-desktop.cjs
 
-GPL version 3 or later. See COPYING. Praat by Paul Boersma, David Weenink and contributors. This is an independent browser interface using the released praat-wasm 6.4.6200 engine. The matching C++ source is in Praat-engine-source.zip, from https://github.com/reynoldsnlp/praat.github.io at f2da7c33e1ae99cb134251cbd90b5e5fecf2e4cc. See Makefile.wasm in that tree. The bundle adapts the JavaScript loader and embeds the unmodified WASM binary.
+GPL version 3 or later. See COPYING. Praat by Paul Boersma, David Weenink and contributors. This is an independent browser interface using the forked Praat 7.0.04beta1 (WASM) engine. The matching C++ source is available from https://github.com/Koooper/praat.github.io at 6f9de4305ae4ff059ae4166189729edfcaa76c7b. See Makefile.wasm in that tree. The bundle adapts the JavaScript loader and embeds the unmodified WASM binary.

@@ -5,7 +5,8 @@ async function init(){
  p.FS.mkdir('/in');p.FS.mkdir('/out')
  return p
 }
-let first=await init()
+let first
+try{first=await init()}catch(e){postMessage({fatal:String(e)});return}
 self.onmessage=async ({data:{script,inputs,load,collect}})=>{
  try{
  const p=first||await init();first=null

@@ -108,7 +108,7 @@ const profileSelect=el('select');profileSelect.id='keyboardProfile'
 for(let v of ['Praat','Modern'])profileSelect.add(new Option(v,v))
 profileSelect.value=profile
 const bindings=[
- ['Play or stop','Tab','Space',()=>play()],['Play window','Shift+Tab','Shift+Space',()=>play(true)],['Show all','Ctrl+A','Home',tap('all')],['Zoom in','Ctrl+I','Ctrl+=',tap('plus')],['Zoom out','Ctrl+O','Ctrl+-',tap('minus')],['Zoom to selection','Ctrl+N','Z',tap('zoom')],['Zoom back','Ctrl+B','Shift+Z',back],['Get cursor','F6','C',()=>query((view.a+view.b)/2)],['Scroll page back','PageUp','PageUp',()=>scrollView(-1)],['Scroll page forward','PageDown','PageDown',()=>scrollView(1)],['Add boundary or point','Enter','Enter',()=>{if(grid)$('grid').querySelector('[data-act=add]').click()}],['Remove boundary or point','Alt+Backspace','Delete',()=>{if(grid)$('grid').querySelector('[data-act=delete]').click()}],['Measure selection','F5','M',tap('measure')],['Draw visible sound','Ctrl+P','Ctrl+P',()=>drawCurrent('editor')]]
+ ['Play or stop','Ctrl+Alt+Space','Space',()=>play()],['Play window','Ctrl+Alt+Shift+Space','Shift+Space',()=>play(true)],['Show all','Ctrl+Alt+A','Home',tap('all')],['Zoom in','Ctrl+Alt+I','Ctrl+Alt+=',tap('plus')],['Zoom out','Ctrl+Alt+O','Ctrl+Alt+-',tap('minus')],['Zoom to selection','Ctrl+Alt+N','Z',tap('zoom')],['Zoom back','Ctrl+Alt+B','Shift+Z',back],['Get cursor','Ctrl+Alt+C','C',()=>query((view.a+view.b)/2)],['Scroll page back','PageUp','PageUp',()=>scrollView(-1)],['Scroll page forward','PageDown','PageDown',()=>scrollView(1)],['Add boundary or point','Enter','Enter',()=>{if(grid)$('grid').querySelector('[data-act=add]').click()}],['Remove boundary or point','Shift+Enter','Delete',()=>{if(grid)$('grid').querySelector('[data-act=delete]').click()}],['Measure selection','Ctrl+Alt+M','M',tap('measure')],['Draw visible sound','Ctrl+Alt+P','Ctrl+Alt+P',()=>drawCurrent('editor')]]
 function back(){if(prevView){const v=prevView;viewport(v.start,v.end-v.start)}}
 function scrollView(k){let span=view.end-view.start;viewport(view.start+k*span*.8,span)}
 const editorIds=['play','playWindow','all','zoomIn','zoomOut','zoomSelection','zoomBack','cursor','pageBack','pageForward','gridAdd','gridDelete','measure','draw']
@@ -116,18 +116,18 @@ const commands=bindings.map((b,i)=>({id:editorIds[i],label:b[0],scope:'editor',d
 for(const [id,label,key,run,inText] of [
  ...['undo','redo','cut','copy','paste'].map((c,i)=>[c,c[0].toUpperCase()+c.slice(1),['Ctrl+Z','Ctrl+Y','Ctrl+X','Ctrl+C','Ctrl+V'][i],()=>{if(grid&&['undo','redo'].includes(c))$('grid').querySelector('[data-act='+c+']').click();else soundEdit(c)}]),
  ['redoShift','Redo (alternate)','Ctrl+Shift+Z',()=>{if(grid)$('grid').querySelector('[data-act=redo]').click();else soundEdit('redo')}],
- ['gridPrevious','Previous interval','Alt+ArrowLeft',()=>gridKey('previous')],['gridNext','Next interval','Alt+ArrowRight',()=>gridKey('next')],
- ['gridUp','Previous tier','Alt+ArrowUp',()=>gridKey('up')],['gridDown','Next tier','Alt+ArrowDown',()=>gridKey('down')],
- ['ipa','IPA keyboard','Ctrl+Space',()=>gridKey('ipa'),true]
+ ['gridPrevious','Previous interval','Shift+ArrowLeft',()=>gridKey('previous')],['gridNext','Next interval','Shift+ArrowRight',()=>gridKey('next')],
+ ['gridUp','Previous tier','Shift+ArrowUp',()=>gridKey('up')],['gridDown','Next tier','Shift+ArrowDown',()=>gridKey('down')],
+ ['ipa','IPA keyboard','Ctrl+Alt+K',()=>gridKey('ipa'),true]
 ])commands.push({id,label,scope:'editor',defaults:{Praat:key,Modern:key},run,inText,when:()=>!id.startsWith('grid')&&id!=='ipa'||!!grid})
 for(const [id,label,scope,key,run,inText] of [
- ['open','Open files','objects','Ctrl+O',tap('open')],['selectAll','Select all objects','objects','Ctrl+A',()=>{selected=new Set(objects.map(o=>o.id));focus=focus||objects[0];list()}],
+ ['open','Open files','objects','Ctrl+Alt+O',tap('open')],['selectAll','Select all objects','objects','Ctrl+Alt+A',()=>{selected=new Set(objects.map(o=>o.id));focus=focus||objects[0];list()}],
  ['editObject','View and edit','objects','Enter',editSelected],['removeObject','Remove objects','objects','Delete',tap('remove')],
- ['runScript','Run script','script','Ctrl+R',()=>execute(false),true],['pictureUndo','Undo picture edit','picture','Ctrl+Z',tap('picundo')],
+ ['runScript','Run script','script','Ctrl+Alt+R',()=>execute(false),true],['pictureUndo','Undo picture edit','picture','Ctrl+Z',tap('picundo')],
  ['stop','Stop audio','global','Escape',()=>{stop();dismiss()},true],
- ['saveSession','Save session','global','Ctrl+Shift+S',tap('project')],['saveScript','Save script','script','Ctrl+S',tap('saveScript'),true]
+ ['saveSession','Save session','global','Ctrl+Alt+Shift+S',tap('project')],['saveScript','Save script','script','Ctrl+Alt+S',tap('saveScript'),true]
 ])commands.push({id,label,scope,defaults:{Praat:key,Modern:key},run,inText})
-commands.push({id:'openEditor',label:'Open files',scope:'editor',defaults:{Praat:'',Modern:'Ctrl+O'},run:tap('open')})
+commands.push({id:'openEditor',label:'Open files',scope:'editor',defaults:{Praat:'',Modern:'Ctrl+Alt+O'},run:tap('open')})
 commands.push(
  {id:'fastTrack',label:'FastTrack formants',scope:'editor',when:()=>!!sound,run:()=>openFastTrack(sound)},
  {id:'figure',label:'Create figure',scope:'editor',when:()=>!!sound,run:()=>{bring('picture');pictureDesk.figure(true)}}

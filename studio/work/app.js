@@ -2,29 +2,14 @@
 const $=id=>document.getElementById(id),encode=s=>new TextEncoder().encode(s),decode=b=>new TextDecoder(b[0]===255&&b[1]===254?'utf-16le':b[0]===254&&b[1]===255?'utf-16be':'utf-8').decode(b)
 const message=(s,error=false)=>{$('msg').textContent=s;$('msg').classList.toggle('error',error)}
 const fail=e=>message(e?.message||String(e),true)
-window.addEventListener('unhandledrejection',e=>fail(e.reason))
+const jobFailure=e=>{if(e?.message!=='Task cancelled.')fail(e)}
+window.addEventListener('unhandledrejection',e=>{e.preventDefault();if(e.reason?.message!=='Task cancelled.')fail(e.reason)})
 const download=(name,blob)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
-const objects=[],jobs=[]
-let sound=null,grid=null,focus=null,selected=new Set(),seq=0,view={start:0,end:1,a:0,b:0},worker,ready=false,task=null
-function pump(){
- if(!ready||task||!jobs.length)return
- task=jobs.shift();$('status').textContent='Computing…';$('cancel').hidden=false;worker.postMessage(task.data)
-}
-function boot(){
- ready=false;$('status').textContent='Starting engine';$('cancel').hidden=true
- const src=URL.createObjectURL(new Blob([$('engine').textContent],{type:'text/javascript'}))
- worker=new Worker(src)
- worker.onmessage=({data})=>{
-  if(data.ready){URL.revokeObjectURL(src);ready=true}
-  else{if(data.error)task.reject(Error(data.error));else task.resolve(data);task=null}
-  $('status').textContent='WASM ready';$('cancel').hidden=true;pump()
- }
- worker.onerror=e=>{fail(e.message||'Engine stopped');worker.terminate();task?.reject(Error('Engine stopped'));task=null;ready=false;$('status').textContent='Stopped';$('cancel').hidden=false}
-}
-$('cancel').onclick=()=>{worker.terminate();for(const j of [task,...jobs])j?.reject(Error('Task cancelled'));jobs.length=0;task=null;boot()}
-function runJob(script,load=[],inputs=load,collect=false){
- return new Promise((resolve,reject)=>{jobs.push({resolve,reject,data:{script,load:load.map(o=>o.name),inputs:inputs.map(o=>[o.name,o.bytes]),collect}});pump()})
-}
+const objects=[]
+let sound=null,grid=null,focus=null,selected=new Set(),seq=0,view={start:0,end:1,a:0,b:0}
+const engine=createWorkerController({source:()=>$('engine').textContent,status:$('status'),cancelButton:$('cancel'),notify:message})
+function boot(){engine.start()}
+function runJob(script,load=[],inputs=load,collect=false,label){return engine.run(script,load,inputs,collect,label)}
 function run(script,blank=false){if(!blank&&!sound)throw Error('Select a sound first.');return runJob(script,blank?[]:[sound])}
 function clean(name){return String(name).replace(/[\/\\:"\r\n\0]/g,'_').replace(/^\.+/,'_').trim()||'untitled'}
 function unique(name,except){
@@ -108,7 +93,7 @@ async function tracks(){
  try{
   const tr=await getTracks(ctx)
   if(request===o.request){o.tracks=tr;if(sound===o)graph.draw()}
- }catch(e){if(sound===o)message('Overlay calculation failed. '+e.message,true)}
+ }catch(e){if(sound===o)message(e.message==='Task cancelled.'?'Overlay calculation cancelled. Use Recalculate to retry.':'Overlay calculation failed. '+e.message,e.message!=='Task cancelled.')}
 }
 $('tracks').onclick=tracks
 $('measure').onclick=async()=>{
@@ -214,8 +199,8 @@ async function result(title,info,files){
  showInfo(title,String(info||'').replaceAll('\\n','\n')||added.map(o=>o.name).join('\n'))
  message(title+' · '+added.length+' object'+(added.length===1?'':'s')+' added.')
 }
-$('run').onclick=()=>execute(false)
-$('runPart').onclick=()=>execute(true)
+$('run').onclick=()=>execute(false).catch(jobFailure)
+$('runPart').onclick=()=>execute(true).catch(jobFailure)
 async function execute(part){
  const code=$('code'),script=part?code.value.slice(code.selectionStart,code.selectionEnd):code.value
  if(!script.trim())return message('Highlight script lines first.')
@@ -372,38 +357,38 @@ function backShortcut(){if(previousView){const v=previousView;viewport(v.start,v
 const shortcutCommands=[]
 function addShortcut(id,label,scope,praat,modern,run,inText=false,when){shortcutCommands.push({id,label,scope,defaults:{Praat:praat,Modern:modern},run,inText,when})}
 for(const [id,label,praat,modern,run,when] of [
- ['play','Play or stop','Tab','Space',()=>play()],
- ['playWindow','Play window','Shift+Tab','Shift+Space',()=>play(true)],
- ['all','Show all','Ctrl+A','Home',()=>$('all').click()],
- ['zoomIn','Zoom in','Ctrl+I','Ctrl+=',()=>$('plus').click()],
- ['zoomOut','Zoom out','Ctrl+O','Ctrl+-',()=>$('minus').click()],
- ['zoomSelection','Zoom to selection','Ctrl+N','Z',()=>$('zoom').click()],
- ['zoomBack','Zoom back','Ctrl+B','Shift+Z',backShortcut],
- ['cursor','Get cursor','F6','C',()=>showInfo('Cursor',String((view.a+view.b)/2))],
+ ['play','Play or stop','Ctrl+Alt+Space','Space',()=>play()],
+ ['playWindow','Play window','Ctrl+Alt+Shift+Space','Shift+Space',()=>play(true)],
+ ['all','Show all','Ctrl+Alt+A','Home',()=>$('all').click()],
+ ['zoomIn','Zoom in','Ctrl+Alt+I','Ctrl+Alt+=',()=>$('plus').click()],
+ ['zoomOut','Zoom out','Ctrl+Alt+O','Ctrl+Alt+-',()=>$('minus').click()],
+ ['zoomSelection','Zoom to selection','Ctrl+Alt+N','Z',()=>$('zoom').click()],
+ ['zoomBack','Zoom back','Ctrl+Alt+B','Shift+Z',backShortcut],
+ ['cursor','Get cursor','Ctrl+Alt+C','C',()=>showInfo('Cursor',String((view.a+view.b)/2))],
  ['pageBack','Scroll page back','PageUp','PageUp',()=>scrollShortcut(-1)],
  ['pageForward','Scroll page forward','PageDown','PageDown',()=>scrollShortcut(1)],
  ['gridAdd','Add boundary or point','Enter','Enter',()=>window.gridKey('add'),()=>!!grid],
- ['gridDelete','Remove boundary or point','Alt+Backspace','Delete',()=>window.gridKey('delete'),()=>!!grid],
- ['measure','Measure selection','F5','M',()=>$('measure').click()],
- ['draw','Draw visible sound','Ctrl+P','Ctrl+P',()=>tab('picture')]
+ ['gridDelete','Remove boundary or point','Shift+Enter','Delete',()=>window.gridKey('delete'),()=>!!grid],
+ ['measure','Measure selection','Ctrl+Alt+M','M',()=>$('measure').click()],
+ ['draw','Draw visible sound','Ctrl+Alt+P','Ctrl+Alt+P',()=>tab('picture')]
 ])addShortcut(id,label,'editor',praat,modern,run,false,when)
 for(const [id,label,key,run,inText,when] of [
  ...['undo','redo','cut','copy','paste'].map((c,i)=>[c,c[0].toUpperCase()+c.slice(1),['Ctrl+Z','Ctrl+Y','Ctrl+X','Ctrl+C','Ctrl+V'][i],()=>{if(grid&&['undo','redo'].includes(c))$('grid').querySelector('[data-act='+c+']').click();else soundEdit(c)}]),
  ['redoShift','Redo (alternate)','Ctrl+Shift+Z',()=>{if(grid)$('grid').querySelector('[data-act=redo]').click();else soundEdit('redo')}],
- ['gridPrevious','Previous interval','Alt+ArrowLeft',()=>window.gridKey('previous'),false,()=>!!grid],
- ['gridNext','Next interval','Alt+ArrowRight',()=>window.gridKey('next'),false,()=>!!grid],
- ['gridUp','Previous tier','Alt+ArrowUp',()=>window.gridKey('up'),false,()=>!!grid],
- ['gridDown','Next tier','Alt+ArrowDown',()=>window.gridKey('down'),false,()=>!!grid],
- ['ipa','IPA keyboard','Ctrl+Space',()=>window.gridKey('ipa'),true,()=>!!grid]
+ ['gridPrevious','Previous interval','Shift+ArrowLeft',()=>window.gridKey('previous'),false,()=>!!grid],
+ ['gridNext','Next interval','Shift+ArrowRight',()=>window.gridKey('next'),false,()=>!!grid],
+ ['gridUp','Previous tier','Shift+ArrowUp',()=>window.gridKey('up'),false,()=>!!grid],
+ ['gridDown','Next tier','Shift+ArrowDown',()=>window.gridKey('down'),false,()=>!!grid],
+ ['ipa','IPA keyboard','Ctrl+Alt+K',()=>window.gridKey('ipa'),true,()=>!!grid]
 ])addShortcut(id,label,'editor',key,key,run,inText,when)
-addShortcut('open','Open files','objects','Ctrl+O','Ctrl+O',()=>$('open').click())
-addShortcut('selectAll','Select all objects','objects','Ctrl+A','Ctrl+A',()=>{selected=new Set(objects.map(o=>o.id));focus=focus||objects[0];list()})
+addShortcut('open','Open files','objects','Ctrl+Alt+O','Ctrl+Alt+O',()=>$('open').click())
+addShortcut('selectAll','Select all objects','objects','Ctrl+Alt+A','Ctrl+Alt+A',()=>{selected=new Set(objects.map(o=>o.id));focus=focus||objects[0];list()})
 addShortcut('removeObject','Remove objects','objects','Delete','Delete',()=>$('remove').click())
-addShortcut('runScript','Run script','script','Ctrl+R','Ctrl+R',()=>execute(false),true)
-addShortcut('saveScript','Save script','script','Ctrl+S','Ctrl+S',()=>$('saveScript').click(),true)
-addShortcut('saveSession','Save session','global','Ctrl+Shift+S','Ctrl+Shift+S',()=>$('project').click())
+addShortcut('runScript','Run script','script','Ctrl+Alt+R','Ctrl+Alt+R',()=>execute(false),true)
+addShortcut('saveScript','Save script','script','Ctrl+Alt+S','Ctrl+Alt+S',()=>$('saveScript').click(),true)
+addShortcut('saveSession','Save session','global','Ctrl+Alt+Shift+S','Ctrl+Alt+Shift+S',()=>$('project').click())
 addShortcut('stop','Stop audio','global','Escape','Escape',stop,true)
-addShortcut('openEditor','Open files','editor','','Ctrl+O',()=>$('open').click())
+addShortcut('openEditor','Open files','editor','','Ctrl+Alt+O',()=>$('open').click())
 const shortcutManager=createShortcutManager(shortcutCommands,{
  profile:()=>shortcutProfile,
  scopes:(target,mouse)=>{
@@ -423,7 +408,7 @@ const shortcutTitle=document.createElement('h2');shortcutTitle.textContent='Keyb
 const shortcutClose=document.createElement('button');shortcutClose.textContent='Close';shortcutClose.onclick=()=>{shortcutManager.cancel();shortcutDialog.close()}
 for(const p of ['Praat','Modern'])shortcutProfileSelect.add(new Option(p,p))
 shortcutProfileSelect.value=shortcutProfile
-shortcutProfileSelect.onchange=()=>{shortcutProfile=shortcutProfileSelect.value;try{localStorage.praatStudioKeys=shortcutProfile}catch{};shortcutManager.render();updateShortcutHint()}
+shortcutProfileSelect.onchange=()=>{shortcutProfile=shortcutProfileSelect.value;try{localStorage.praatStudioKeys=shortcutProfile}catch{};shortcutManager.cancel();updateShortcutHint()}
 shortcutDialog.append(shortcutTitle,shortcutProfileSelect,shortcutBody,shortcutClose);document.body.append(shortcutDialog)
 shortcutDialog.addEventListener('cancel',()=>shortcutManager.cancel())
 const shortcutButton=document.createElement('button');shortcutButton.textContent='Shortcuts';shortcutButton.onclick=()=>{shortcutManager.show(shortcutBody);shortcutDialog.showModal()}
@@ -431,5 +416,31 @@ document.querySelector('header .row:last-child').append(shortcutButton)
 shortcutManager.show(shortcutBody);updateShortcutHint()
 
 $('example').onclick=demo
-boot();list();demo()
+boot();list()
+const recoveryInitialCode=$('code').value
+localRecovery('studio',{
+ empty:()=>{if(!objects.length)demo()},
+ snapshot:()=>({
+  items:objects.map(({id,name,type,bytes})=>({id,name,type,bytes})),
+  code:$('code').value,sound:sound?.id,grid:grid?.id,focus:focus?.id,
+  selected:[...selected],view:{...view}
+ }),
+ restore:async state=>{
+  const restored=new Map(),find=id=>restored.get(id)
+  const current=$('code').value
+  if(current!==recoveryInitialCode&&current!==state.code&&!confirm('Replace the current script with the recovered script?'))throw Error('Current script kept. Save it before retrying.')
+  const count=objects.length
+  try {
+   for(const item of state.items)restored.set(item.id,await make(item.name,item.bytes))
+  }catch(error){objects.splice(count);throw error}
+  $('code').value=state.code||''
+  if(find(state.sound))activate(find(state.sound))
+  if(find(state.grid))activate(find(state.grid))
+  focus=find(state.focus)||focus
+  selected=new Set((state.selected||[]).map(id=>find(id)?.id).filter(Boolean))
+  if(!selected.size&&focus)selected.add(focus.id)
+  if(state.view)view={...state.view}
+  list();updateView()
+ }
+})
 })()

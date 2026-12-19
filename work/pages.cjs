@@ -5,7 +5,7 @@ fs.writeFileSync('../dist/praat.wasm',wasm)
 for(const [source,folder,prefix] of [['../outputs/Praat.html','','./'],['../studio/outputs/Praat.html','studio/','../']]){
   let html=fs.readFileSync(source,'utf8')
   const start=html.indexOf('const encoded='),end=html.indexOf('async function init()',start)
-  if(start<0||end-start<32000000||!html.slice(start,end).includes(wasm.toString('base64')))throw Error('Unexpected embedded runtime in '+source)
+  if(start<0||end<=start||!html.slice(start,end).includes(wasm.toString('base64')))throw Error('Unexpected embedded runtime in '+source)
   html=html.slice(0,start)+'const response=await fetch("WASM_URL");if(!response.ok)throw Error("Engine download failed");const binary=new Uint8Array(await response.arrayBuffer());\n'+html.slice(end)
   const marker="$('engine').textContent"
   if(!html.includes(marker))throw Error('Missing worker loader')

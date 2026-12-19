@@ -6,6 +6,8 @@ Open a sound, record from the microphone, annotate a TextGrid, analyze pitch and
 
 ![TextGrid editor and IPA keyboard](docs/Desktop-IPA.png)
 
+Both interfaces offer local IndexedDB recovery and cancellable worker tasks. FastTrack reports completed candidates. To check the formant scores and CSV against a native build, run `node work/test-fasttrack-parity.mjs /path/to/praat_barren` from the repository root. The engine fork runs this comparison on the pinned web revision.
+
 ## Build
 
 Use Node.js 24 and desktop Chrome. Run these commands from the repository root.
@@ -39,6 +41,6 @@ Main publishes production. Pushes to other branches of this repository create pr
 
 ## Source and licensing
 
-GPL v3 or later. See [COPYING](COPYING). Praat is by Paul Boersma, David Weenink and contributors. This project uses the released praat-wasm 6.4.6200 runtime. The matching [engine source and Makefile.wasm](https://github.com/reynoldsnlp/praat.github.io/tree/f2da7c33e1ae99cb134251cbd90b5e5fecf2e4cc) are maintained separately. The included engine is unmodified. The build adapts the JavaScript loader to run in a browser worker. Third-party notices and licenses remain applicable.
+GPL v3 or later. See [COPYING](COPYING). Praat is by Paul Boersma, David Weenink and contributors. This project uses the forked Praat 7.0.04beta1 (WASM) runtime. The matching [engine source and Makefile.wasm](https://github.com/Koooper/praat.github.io/tree/6f9de4305ae4ff059ae4166189729edfcaa76c7b) are maintained separately. The included engine is unmodified. The build adapts the JavaScript loader to run in a browser worker. Third-party notices and licenses remain applicable.
 
 The desktop sources and tests live in work/. The earlier Studio interface is preserved in studio/work/. The deployment build emits only static site assets into dist/.

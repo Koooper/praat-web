@@ -38,7 +38,7 @@ With Node.js installed, open the extracted source root and run the following com
     node bundle.cjs
     cd ..
 
-The build embeds the included praat-wasm 6.4.6200 distribution from work/package/dist. No network or npm install is required for bundling. To run the integration tests, install Chrome and run the following from the source root.
+The build embeds the included Praat 7.0.04beta1 (WASM) distribution from work/package/dist. No network or npm install is required for bundling. To run the integration tests, install Chrome and run the following from the source root.
 
     npm install --no-save playwright-core@1.66.1
     node work/test-studio.cjs
@@ -50,4 +50,4 @@ The recording test uses Chrome's simulated microphone. Tests write temporary fil
 
 ## Source and licensing
 
-GPL version 3 or later. See COPYING. Praat is by Paul Boersma and David Weenink and contributors. The upstream checkout inspected was https://github.com/praat/praat at 2b019f513cf571d8115ffe1c52441c2eac5cbadf. The binary used here comes from the separately published praat-wasm npm package, version 6.4.6200. Its gitHead is f2da7c33e1ae99cb134251cbd90b5e5fecf2e4cc in https://github.com/reynoldsnlp/praat.github.io. The matching source archive is provided separately as Praat-engine-source.zip. See Makefile.wasm in that tree for the Emscripten build. The browser build adjusts the module loader for a classic inline worker and embeds the unmodified WASM binary. The studio's JavaScript, HTML and tests are included in work. Third-party code retains its own notices and licensing terms.
+GPL version 3 or later. See COPYING. Praat is by Paul Boersma and David Weenink and contributors. The upstream checkout inspected was https://github.com/praat/praat at 2b019f513cf571d8115ffe1c52441c2eac5cbadf. The binary used here comes from our Praat 7.0.04beta1 WebAssembly build at commit 6f9de4305ae4ff059ae4166189729edfcaa76c7b in https://github.com/Koooper/praat.github.io. See Makefile.wasm in that tree for the Emscripten build. The browser build adjusts the module loader for a classic inline worker and embeds the unmodified WASM binary. The studio's JavaScript, HTML and tests are included in work. Third-party code retains its own notices and licensing terms.

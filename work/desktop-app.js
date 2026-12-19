@@ -2,29 +2,14 @@
 const $=byId,encode=s=>new TextEncoder().encode(s),decode=b=>new TextDecoder(b[0]===255&&b[1]===254?'utf-16le':b[0]===254&&b[1]===255?'utf-16be':'utf-8').decode(b)
 const message=(s,error=false)=>{$('msg').textContent=s;$('msg').classList.toggle('error',error)}
 const fail=e=>message(e?.message||String(e),true)
-window.addEventListener('unhandledrejection',e=>fail(e.reason))
+const jobFailure=e=>{if(e?.message!=='Task cancelled.')fail(e)}
+window.addEventListener('unhandledrejection',e=>{e.preventDefault();if(e.reason?.message!=='Task cancelled.')fail(e.reason)})
 const download=(name,blob)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
-const objects=[],jobs=[]
-let sound=null,grid=null,focus=null,selected=new Set(),seq=0,view={start:0,end:1,a:0,b:0},worker,ready=false,task=null
-function pump(){
- if(!ready||task||!jobs.length)return
- task=jobs.shift();$('status').textContent='Computing…';$('cancel').hidden=false;worker.postMessage(task.data)
-}
-function boot(){
- ready=false;$('status').textContent='Starting engine';$('cancel').hidden=true
- const src=URL.createObjectURL(new Blob([$('engine').textContent],{type:'text/javascript'}))
- worker=new Worker(src)
- worker.onmessage=({data})=>{
-  if(data.ready){URL.revokeObjectURL(src);ready=true}
-  else{if(data.error)task.reject(Error(data.error));else task.resolve(data);task=null}
-  $('status').textContent='WASM ready';$('cancel').hidden=true;pump()
- }
- worker.onerror=e=>{fail(e.message||'Engine stopped');worker.terminate();task?.reject(Error('Engine stopped'));task=null;ready=false;$('status').textContent='Stopped';$('cancel').hidden=false}
-}
-$('cancel').onclick=()=>{worker.terminate();for(const j of [task,...jobs])j?.reject(Error('Task cancelled'));jobs.length=0;task=null;boot()}
-function runJob(script,load=[],inputs=load,collect=false){
- return new Promise((resolve,reject)=>{jobs.push({resolve,reject,data:{script,load:load.map(o=>o.name),inputs:inputs.map(o=>[o.name,o.bytes]),collect}});pump()})
-}
+const objects=[]
+let sound=null,grid=null,focus=null,selected=new Set(),seq=0,view={start:0,end:1,a:0,b:0}
+const engine=createWorkerController({source:()=>$('engine').textContent,status:$('status'),cancelButton:$('cancel'),notify:message})
+function boot(){engine.start()}
+function runJob(script,load=[],inputs=load,collect=false,label){return engine.run(script,load,inputs,collect,label)}
 function run(script,blank=false){if(!blank&&!sound)throw Error('Select a sound first.');return runJob(script,blank?[]:[sound])}
 function clean(name){return String(name).replace(/[\/\\:"\r\n\0]/g,'_').replace(/^\.+/,'_').trim()||'untitled'}
 function unique(name,except){
@@ -100,7 +85,7 @@ async function tracks(){
  try{
   const tr=await getTracks(ctx)
   if(request===o.request){o.tracks=tr;if(sound===o)graph.draw()}
- }catch(e){if(sound===o)message('Overlay calculation failed. '+e.message,true)}
+ }catch(e){if(sound===o)message(e.message==='Task cancelled.'?'Overlay calculation cancelled. Use Recalculate to retry.':'Overlay calculation failed. '+e.message,e.message!=='Task cancelled.')}
 }
 $('tracks').onclick=tracks
 $('measure').onclick=async()=>{
@@ -210,8 +195,8 @@ async function result(title,info,files){
  showInfo(title,String(info||'').replaceAll('\\n','\n')||added.map(o=>o.name).join('\n'))
  message(title+' · '+added.length+' object'+(added.length===1?'':'s')+' added.')
 }
-$('run').onclick=()=>execute(false)
-$('runPart').onclick=()=>execute(true)
+$('run').onclick=()=>execute(false).catch(jobFailure)
+$('runPart').onclick=()=>execute(true).catch(jobFailure)
 async function execute(part){
  const code=$('code'),script=part?code.value.slice(code.selectionStart,code.selectionEnd):code.value
  if(!script.trim())return message('Highlight script lines first.')
@@ -322,4 +307,29 @@ function demo(){
 }
 $('example').onclick=demo
 /* DESKTOP */
+const recoveryInitialCode=$('code').value
+localRecovery('desktop',{
+ snapshot:()=>({
+  items:objects.map(({id,name,type,bytes})=>({id,name,type,bytes})),
+  code:$('code').value,sound:sound?.id,grid:grid?.id,focus:focus?.id,
+  selected:[...selected],view:{...view}
+ }),
+ restore:async state=>{
+  const restored=new Map(),find=id=>restored.get(id)
+  const current=$('code').value
+  if(current!==recoveryInitialCode&&current!==state.code&&!confirm('Replace the current script with the recovered script?'))throw Error('Current script kept. Save it before retrying.')
+  const count=objects.length
+  try {
+   for(const item of state.items)restored.set(item.id,await make(item.name,item.bytes))
+  }catch(error){objects.splice(count);throw error}
+  $('code').value=state.code||''
+  if(find(state.sound))activate(find(state.sound))
+  if(find(state.grid))activate(find(state.grid))
+  focus=find(state.focus)||focus
+  selected=new Set((state.selected||[]).map(id=>find(id)?.id).filter(Boolean))
+  if(!selected.size&&focus)selected.add(focus.id)
+  if(state.view)view={...state.view}
+  list();updateView()
+ }
+})
 })()

@@ -1,11 +1,15 @@
 const encoded='BINARY',binary=Uint8Array.fromBase64?Uint8Array.fromBase64(encoded):Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
 async function init(){
- const p=await PraatModule({print:()=>{},wasmBinary:binary,locateFile:()=>'/praat.wasm'})
+ const p=await PraatModule({print:line=>{
+  const match=/^FT_CANDIDATE (\d+) (\d+) (\d+)$/.exec(line)
+  if(match)postMessage({candidate:match.slice(1).map(Number)})
+ },wasmBinary:binary,locateFile:()=>'/praat.wasm'})
  p.praatInit()
  p.FS.mkdir('/in');p.FS.mkdir('/out')
  return p
 }
-let first=await init()
+let first
+try{first=await init()}catch(e){postMessage({fatal:String(e)});return}
 self.onmessage=async ({data:{script,inputs,load,collect}})=>{
  try{
  const p=first||await init();first=null
