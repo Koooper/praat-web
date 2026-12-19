@@ -52,7 +52,21 @@ Open **Keys** and pick Praat or Modern. Click a displayed shortcut and press a k
 
 The Praat profile uses Ctrl+Alt+Space for playback, Ctrl+Alt+Shift+Space for the visible window, Ctrl+Alt+I and Ctrl+Alt+O for zoom, Ctrl+Alt+N for the selection and Ctrl+Alt+A to show all. Modern uses Space, Shift+Space, Ctrl+Alt+=, Ctrl+Alt+-, Z and Home. Escape stops playback. In Objects, Enter opens the selection and Ctrl+Alt+A selects all. In Script, Ctrl+Alt+R runs a trusted script and Ctrl+Alt+S saves it. Ctrl+Alt+Shift+S saves a session. Native GUI scripts, external programs and arbitrary plugin installation are outside this build.
 
+## Repeated measurements
+
+**Measure** records a row and shows Info. **Log only** or **Ctrl+Alt+L** records the same values without opening Info, even when typing a label. **Hear cursor**, **Hear start** and **Hear end** play 100 ms on either side of a cursor or selection edge without moving it.
+
+Open **Measurements** to review rows, remove the last one or export CSV. The newest row appears first in the table. CSV keeps measurement order and full numeric precision. Blank cells indicate unavailable or undefined values. Each row records the filename, time, measurement mode and analysis settings when you requested it. A selection wholly within one interval includes its tier and label. At a shared boundary the cursor takes the right label. A point tier requires an exact point match.
+
+Sessions and local recovery include the log. Opening a session appends its rows. Renaming or removing an object leaves earlier rows intact. Extracted WAV filenames include the recording stem, interval number, tier, label and start time. Check these names and the log for identifying information before sharing.
+
+In the analysis panel, save a named preset to reuse pitch, formant and time-step values in this browser. Presets cover all six parameters, including fields hidden for the current command. Select **Defaults** to restore the starting values. Use **Recalculate** to refresh existing editor tracks.
+
 ## FastTrack
+
+FastTrack starts with the current Sound’s last successful settings or, for a new Sound, the last successful settings saved in this browser. Check the scope each time. **Reset defaults** restores the original form values and clears the shared preference. Result names include the interval, tracking method and winning ceiling.
+
+Outside the active FastTrack range, you can use standard Burg for just one measurement or cancel. The log identifies the method used.
 
 Select a vowel in the Sound editor and choose **Formant → FastTrack…**. From Objects, select one Sound and use **Analyse formants → FastTrack…**. Check the interval before starting. The default search compares 20 ceilings from 4700 to 7550 Hz with a 2 ms step. Choose Burg or robust tracking, F1–F3 or F1–F4, and the number of prediction coefficients. Aim for one vowel per run. A single ceiling is chosen for the entire interval.
 

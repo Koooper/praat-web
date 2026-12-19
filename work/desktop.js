@@ -116,6 +116,7 @@ const commands=bindings.map((b,i)=>({id:editorIds[i],label:b[0],scope:'editor',d
 for(const [id,label,key,run,inText] of [
  ...['undo','redo','cut','copy','paste'].map((c,i)=>[c,c[0].toUpperCase()+c.slice(1),['Ctrl+Z','Ctrl+Y','Ctrl+X','Ctrl+C','Ctrl+V'][i],()=>{if(grid&&['undo','redo'].includes(c))$('grid').querySelector('[data-act='+c+']').click();else soundEdit(c)}]),
  ['redoShift','Redo (alternate)','Ctrl+Shift+Z',()=>{if(grid)$('grid').querySelector('[data-act=redo]').click();else soundEdit('redo')}],
+ ['logOnly','Log measurement without Info','Ctrl+Alt+L',tap('logOnly'),true],
  ['gridPrevious','Previous interval','Shift+ArrowLeft',()=>gridKey('previous')],['gridNext','Next interval','Shift+ArrowRight',()=>gridKey('next')],
  ['gridUp','Previous tier','Shift+ArrowUp',()=>gridKey('up')],['gridDown','Next tier','Shift+ArrowDown',()=>gridKey('down')],
  ['ipa','IPA keyboard','Ctrl+Alt+K',()=>gridKey('ipa'),true]

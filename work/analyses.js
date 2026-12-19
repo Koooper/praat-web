@@ -1,5 +1,59 @@
 (function () {
   let settings = {floor:75, ceiling:600, step:0, nform:5, maxform:5500, window:0.025};
+  const defaults={...settings}, presetKey='praat.analysisPresets.v1'
+  function setupPresets(root,ctx,annotate){
+    const bar=document.createElement('div')
+    bar.className='row'
+    bar.innerHTML='<label>Analysis preset<select id="analysisPreset"></select></label><button type="button">Save preset…</button><button type="button">Delete preset</button><small>Includes pitch, formants and time step. Use Recalculate to refresh overlays.</small>'
+    root.querySelector('.analysis-panel').append(bar)
+    const select=bar.querySelector('select'),[save,remove]=bar.querySelectorAll('button')
+    const fields=Array.from(root.querySelectorAll('input[data-k]'))
+    function valid(values){
+      return values&&Object.keys(defaults).every(k=>Number.isFinite(values[k])&&(k==='step'?values[k]>=0:values[k]>0))&&values.floor<values.ceiling
+    }
+    const presets=new Map()
+    try{
+      for(const [name,values] of JSON.parse(localStorage.getItem(presetKey)||'[]'))
+        if(typeof name==='string'&&name&&valid(values))presets.set(name,values)
+    }catch{}
+    function render(name=''){
+      select.replaceChildren(new Option('Custom',''),new Option('Defaults','defaults'))
+      for(const key of presets.keys())select.add(new Option(key,'saved:'+key))
+      select.value=name?'saved:'+name:''
+      remove.disabled=!name
+    }
+    function store(name){
+      try{localStorage.setItem(presetKey,JSON.stringify([...presets]))}
+      catch{ctx.message('Browser storage unavailable. Preset changes apply in this tab only.',true)}
+      render(name)
+    }
+    select.onchange=()=>{
+      const key=select.value
+      remove.disabled=!key.startsWith('saved:')
+      if(!key)return
+      const values=key==='defaults'?defaults:presets.get(key.slice(6))
+      for(const field of fields){
+        const k=field.dataset.k
+        field.value=values[k];settings[k]=values[k]
+      }
+      annotate()
+    }
+    for(const field of fields)field.addEventListener('input',()=>{select.value='';remove.disabled=true})
+    save.onclick=()=>{
+      const values=Object.fromEntries(fields.map(f=>[f.dataset.k,f.valueAsNumber]))
+      if(!valid(values))return ctx.message('Check the pitch range, formant values and time step before saving.',true)
+      const name=prompt('Preset name (stored in this browser)')?.trim()
+      if(!name||presets.has(name)&&!confirm('Replace the saved preset “'+name+'”?'))return
+      presets.set(name,values);store(name)
+    }
+    remove.onclick=()=>{
+      const name=select.value.slice(6)
+      if(confirm('Delete the saved preset “'+name+'”? Current values will stay in place.')){
+        presets.delete(name);store('')
+      }
+    }
+    render()
+  }
   const defs = {
     pitch: ['Pitch', 'To Pitch: {step}, {floor}, {ceiling}'],
     intensity: ['Intensity', 'To Intensity: {floor}, {step}, "yes"'],
@@ -40,6 +94,7 @@
     root.addEventListener('input',annotate)
     kind.addEventListener('change',annotate)
     annotate()
+    setupPresets(root,ctx,annotate)
     const button=root.querySelector('button'); root.addEventListener('input', e=>{const k=e.target.dataset.k; const n=+e.target.value; if(k in settings && Number.isFinite(n) && n >= (k==='step'?0:0.000001)) settings[k]=n;});
     button.onclick=async()=>{
       const sound=ctx.sound(); if(!sound){ctx.message('Select a sound first.');return}

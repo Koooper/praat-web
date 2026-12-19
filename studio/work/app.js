@@ -93,31 +93,7 @@ async function tracks(){
  }catch(e){if(sound===o)message(e.message==='Task cancelled.'?'Overlay calculation cancelled. Use Recalculate to retry.':'Overlay calculation failed. '+e.message,e.message!=='Task cancelled.')}
 }
 $('tracks').onclick=tracks
-$('measure').onclick=async()=>{
- if(!sound)return message('Select a sound first.')
- const {a,b}=view,point=a===b,t=point?a:(a+b)/2
- const param=k=>Number(document.querySelector('#analysis [data-k='+k+']').value)
- const r=await run(`s = selected("Sound")
-rms = Get root-mean-square: ${a}, ${b}
-To Pitch: ${param('step')}, ${param('floor')}, ${param('ceiling')}
-p = ${point?'Get value at time: '+t+', "Hertz", "Linear"':'Get mean: '+a+', '+b+', "Hertz"'}
-selectObject: s
-To Intensity: ${param('floor')}, 0, "yes"
-i = ${point?'Get value at time: '+t+', "Cubic"':'Get mean: '+a+', '+b+', "energy"'}
-selectObject: s
-To Formant (burg): 0, ${param('nform')}, ${param('maxform')}, ${param('window')}, 50
-writeInfoLine: "${point?'Cursor':'Interval'} · ${a.toFixed(4)}–${b.toFixed(4)} s"
-appendInfoLine: "F0 (Hz)  ", fixed$ (p, 2)
-appendInfoLine: "Intensity (dB)  ", fixed$ (i, 2)
-if ${point?0:1}
- appendInfoLine: "RMS (Pa)  ", fixed$ (rms, 5)
-endif
-for n from 1 to 3
- f = ${point?'Get value at time: n, '+t+', "Hertz", "Linear"':'Get mean: n, '+a+', '+b+', "Hertz"'}
- appendInfoLine: "F", n, " (Hz)  ", fixed$ (f, 2)
-endfor`)
- showInfo(point?'Cursor':'Interval means',r.info)
-}
+/* MEASUREMENTS */
 function updateView(){
  $('pan').disabled=!sound||view.end-view.start>=sound.duration-1e-8
  $('pan').value=10000*view.start/(sound?.duration-(view.end-view.start)||1)
@@ -138,10 +114,10 @@ for(const [id,k] of [['plus',.5],['minus',2]])$(id).onclick=()=>{
 }
 let audio,source
 function stop(){if(source){source.onended=null;source.stop();source.disconnect();source=null}graph.needle(null);$('play').textContent='▶ Play'}
-async function play(visible=false){
+async function play(visible=false,range){
  if(source){stop();return}if(!sound)return
  audio??=new AudioContext();await audio.resume()
- const a=visible?view.start:view.a>=sound.duration?0:view.a,b=visible?view.end:view.b>view.a?view.b:sound.duration
+ const [a,b]=range||[visible?view.start:view.a>=sound.duration?0:view.a,visible?view.end:view.b>view.a?view.b:sound.duration]
  const node=source=audio.createBufferSource();node.buffer=sound.buffer;node.connect(audio.destination)
  const when=audio.currentTime;node.onended=stop;node.start(when,a,b-a);$('play').textContent='■ Stop'
  function tick(){if(source!==node)return;graph.needle(a+audio.currentTime-when);requestAnimationFrame(tick)}tick()
@@ -245,7 +221,7 @@ for(const id of ['extract','cut','silence','reverse','combine'])$(id).onclick=as
 }
 
 $('project').onclick=()=>{
- const header=encode(JSON.stringify({format:'Praat Studio 1',pairs:objectPairs("name"),items:objects.map(o=>[o.name,o.bytes.length]),code:$('code').value,sound:sound?.name,grid:grid?.name,focus:focus?.name,view}))
+ const header=encode(JSON.stringify({format:'Praat Studio 1',measurements,pairs:objectPairs("name"),items:objects.map(o=>[o.name,o.bytes.length]),code:$('code').value,sound:sound?.name,grid:grid?.name,focus:focus?.name,view}))
  const size=new Uint8Array(4);new DataView(size.buffer).setUint32(0,header.length,true)
  download('Session.praatweb',new Blob([size,header,...objects.map(o=>o.bytes)]))
 }
@@ -257,6 +233,7 @@ async function restore(bytes){
   if(!Number.isSafeInteger(n)||n<0||n>bytes.length-i)throw Error('Invalid session data.')
   map.set(name,await make(name,bytes.slice(i,i+n)));i+=n
  }
+ restoreLog(h.measurements)
  $('code').value=h.code
  for(const [gridName,soundName] of h.pairs||[])if(map.has(gridName)&&map.get(soundName)?.buffer)map.get(gridName).soundId=map.get(soundName).id
  if(map.get(h.sound)?.buffer)activate(map.get(h.sound))
@@ -372,6 +349,7 @@ for(const [id,label,key,run,inText,when] of [
  ['gridDown','Next tier','Shift+ArrowDown',()=>window.gridKey('down'),false,()=>!!grid],
  ['ipa','IPA keyboard','Ctrl+Alt+K',()=>window.gridKey('ipa'),true,()=>!!grid]
 ])addShortcut(id,label,'editor',key,key,run,inText,when)
+addShortcut('logOnly','Log measurement without Info','editor','Ctrl+Alt+L','Ctrl+Alt+L',()=>$('logOnly').click(),true)
 addShortcut('open','Open files','objects','Ctrl+Alt+O','Ctrl+Alt+O',()=>$('open').click())
 addShortcut('selectAll','Select all objects','objects','Ctrl+Alt+A','Ctrl+Alt+A',()=>{selected=new Set(objects.map(o=>o.id));focus=focus||objects[0];list()})
 addShortcut('removeObject','Remove objects','objects','Delete','Delete',()=>$('remove').click())
@@ -412,7 +390,7 @@ const recoveryInitialCode=$('code').value
 localRecovery('studio',{
  empty:()=>{if(!objects.length)demo()},
  snapshot:()=>({
-  pairs:objectPairs("id"),items:objects.map(({id,name,type,bytes})=>({id,name,type,bytes})),
+  logRevision,measurements:measurements.slice(),pairs:objectPairs("id"),items:objects.map(({id,name,type,bytes})=>({id,name,type,bytes})),
   code:$('code').value,sound:sound?.id,grid:grid?.id,focus:focus?.id,
   selected:[...selected],view:{...view}
  }),
@@ -424,6 +402,7 @@ localRecovery('studio',{
   try {
    for(const item of state.items)restored.set(item.id,await make(item.name,item.bytes))
   }catch(error){objects.splice(count);throw error}
+  restoreLog(state.measurements)
   $('code').value=state.code||''
   for(const [g,s] of state.pairs||[])if(find(g)&&find(s)?.buffer)find(g).soundId=find(s).id
   if(find(state.sound))activate(find(state.sound))

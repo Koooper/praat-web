@@ -48,6 +48,9 @@ $('measure').after(midpoint);measureMode()
 function measureMode(){
  midpoint.hidden=view.a===view.b
  $('measure').textContent=midpoint.hidden?'Measure cursor':'Measure interval means'
+ for(const id of ['logOnly','listenStart','listenEnd'])if($(id))$(id).disabled=!sound
+ if($('listenEnd'))$('listenEnd').hidden=midpoint.hidden
+ if($('listenStart'))$('listenStart').textContent=midpoint.hidden?'Hear cursor':'Hear start'
  $('measure').disabled=!sound
  if(!sound)$('source').textContent=''
 }

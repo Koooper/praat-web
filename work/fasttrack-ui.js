@@ -7,6 +7,7 @@ function fastTrackMenu(){
 }
 function openFastTrack(o,results=false){
  if(!o)return message('Choose a Sound first.',true)
+ const settingsKey='praatWeb.fastTrack.settings.v1'
  const doc=detached.get(front)?.document||document
  const d=doc.createElement('dialog')
  d.id='ftDialog'
@@ -32,6 +33,7 @@ function openFastTrack(o,results=false){
  const range=o===sound&&view.b>view.a?[view.a,view.b]:null
  const revision=o.revision
  function show(ft){
+  d.querySelector('p').textContent=ft.sourceName||o.name
   const {low,high,start,end,method,steps,step,count,coeff,heuristics}=ft.options
   panel.innerHTML=`<h2>${ft.cutoff} Hz · Best of ${steps}</h2>
    <p>${start.toFixed(4)}–${end.toFixed(4)} s · ${method} · F1–F${count} · ${step} ms · ${coeff} DCT coefficients · heuristics ${heuristics?'on':'off'}</p>
@@ -69,11 +71,25 @@ function openFastTrack(o,results=false){
   <p class="ftError" role="alert"></p>
  <div class="ftProgress" hidden><p class="ftStatus" aria-live="off"></p><button type="button" class="ftStop">Stop analysis</button></div>
  <small>FastTrack by Santiago Barreda · 2021</small>
- <div class="ftActions"><button type="button">Close</button><button class="primary" id="ftRun">Analyse</button></div></form>`
+ <div class="ftActions"><button type="button" id="ftDefaults">Reset defaults</button><button type="button" id="ftClose">Close</button><button class="primary" id="ftRun">Analyse</button></div></form>`
  const form=panel.querySelector('form'),runButton=form.querySelector('#ftRun')
- form.querySelector('[type=button]').onclick=()=>d.close()
- if(o.fastTrack)for(const [key,value] of Object.entries(o.fastTrack.options)){
-  if(form.elements.namedItem(key))form.elements.namedItem(key).value=key==='heuristics'?+value:value
+ form.querySelector('#ftClose').onclick=()=>d.close()
+ const defaults=form.querySelector('#ftDefaults')
+ defaults.onclick=()=>{
+  const scope=form.elements.scope.value
+  form.reset()
+  form.elements.scope.value=scope
+  form.querySelector('.ftError').textContent=''
+  try{localStorage.removeItem(settingsKey)}catch{}
+ }
+ let saved=o.fastTrack?.options
+ if(!saved)try{saved=JSON.parse(localStorage.getItem(settingsKey))}catch{}
+ for(const field of form.querySelectorAll('.ftGrid [name]')){
+  const value=saved?.[field.name]
+  if(value==null)continue
+  const initial=field.value
+  field.value=field.name==='heuristics'?+value:value
+  if(!field.value||!field.validity.valid)field.value=initial
  }
  form.onsubmit=async e=>{
   e.preventDefault()
@@ -86,7 +102,9 @@ function openFastTrack(o,results=false){
   if(high-low<steps-1)return error.textContent='Increase the upper ceiling so every candidate has a distinct frequency.'
   if(end-start<.05+(coeff+2)*step/1000)return error.textContent='Select a longer vowel or reduce the time step or coefficient count.'
   if((end-start)*1000/step*steps>300000)return error.textContent='For browser memory, select a shorter interval or reduce the candidate count.'
+  const preferences=JSON.stringify(opts)
   Object.assign(opts,{start,end})
+  defaults.disabled=true
   runButton.disabled=true;runButton.textContent='Analysing…';error.textContent=''
   const progress=form.querySelector('.ftProgress'),status=form.querySelector('.ftStatus')
   pending=runJob(fastTrackScript(opts),[o],undefined,false,'FastTrack formant analysis · '+steps+' candidates')
@@ -102,13 +120,14 @@ function openFastTrack(o,results=false){
    const indices=['time',...Array.from({length:count},(_,i)=>'f'+(i+1))].map(k=>columns.indexOf(k))
    const rows=data.map(line=>{const values=line.split(',');return indices.map(i=>Number(values[i]))}).filter(row=>row.every(Number.isFinite))
    if(!rows.length||!cutoff||scores.length!==steps)throw Error('No usable tracks. Check the selected interval and ceiling range.')
-   const name=stem(o.name)+'_FastTrack_'+cutoff+'Hz'
+   const name=stem(o.name)+'_FastTrack_'+start.toFixed(4)+'-'+end.toFixed(4)+'s_'+opts.method+'_'+cutoff+'Hz'
    for(const [path,bytes] of files)if(path.startsWith('winner.'))await make(name+path.slice(6),bytes)
-   o.fastTrack={binary:new Map(files).get('winner.Formant'),rows,csv,cutoff,scores,name,options:opts,active:true}
+   o.fastTrack={binary:new Map(files).get('winner.Formant'),rows,csv,cutoff,scores,name,sourceName:o.name,options:opts,active:true}
+   try{localStorage.setItem(settingsKey,preferences)}catch{}
    list();if(sound===o){$('formants').checked=true;graph.draw()}
    message('FastTrack · '+cutoff+' Hz · Formant and Table added.')
    show(o.fastTrack)
-  }catch(err){error.textContent=err.message;runButton.disabled=false;runButton.textContent='Analyse'}
+  }catch(err){error.textContent=err.message;defaults.disabled=false;runButton.disabled=false;runButton.textContent='Analyse'}
   finally{unsubscribe();pending=null;progress.hidden=true}
  }
  d.showModal()

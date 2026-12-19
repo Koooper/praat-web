@@ -4,6 +4,8 @@ Open outputs/Praat.html in desktop Chrome. The page includes the Praat engine an
 
 ## Working with sounds
 
+Use **Log only** or **Ctrl+Alt+L** to collect measurements while labeling. Open **Measurements** for CSV export. Sessions and recovery include the log. See [Repeated measurements](../Desktop-guide.md#repeated-measurements) for annotation context, boundary playback and analysis presets.
+
 Open or drop a WAV, or use Record and allow microphone access. The recording controls allow cancellation or saving as a mono WAV. Use headphones during recording. Microphone availability depends on the browser, the security context, OS settings and input device. If a browser refuses capture from a local file, serve the outputs directory on localhost.
 
 Open **Recording settings…** beside Record to select the input, set a naming pattern, request microphone processing options and choose a peak warning threshold. Stop adds a take to Objects. Save downloads it. See the [recording guide](../Desktop-guide.md#recording-takes).
