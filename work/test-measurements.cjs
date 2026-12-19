@@ -1,6 +1,27 @@
 const {chromium}=require('playwright-core')
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs')
+const {setTimeout:delay}=require('node:timers/promises')
 const {pathToFileURL}=require('node:url')
+async function waitForSavedLog(page,key,count){
+ const deadline=Date.now()+9000
+ let savedCount
+ do{
+  savedCount=await page.evaluate(key=>new Promise((resolve,reject)=>{
+   const open=indexedDB.open('praat-recovery-'+key)
+   open.onerror=()=>reject(open.error)
+   open.onsuccess=()=>{
+    const db=open.result
+    const read=db.transaction('data').objectStore('data').get('state')
+    read.onsuccess=()=>resolve(read.result?.measurements?.length)
+    read.onerror=()=>reject(read.error)
+    db.close()
+   }
+  }),key)
+  if(savedCount===count)return
+  await delay(200)
+ }while(Date.now()<deadline)
+ assert.equal(savedCount,count,'Measurement count in the saved recovery draft')
+}
 async function check(browser,studio){
  const p=await browser.newPage({viewport:{width:1400,height:980}})
  p.setDefaultTimeout(9000)
@@ -56,9 +77,11 @@ async function check(browser,studio){
  assert.equal(header.measurements[0].pitch_ceiling_Hz,475)
  assert(header.measurements[0].rms_Pa>0)
  assert(!header.measurements[1].rms_Pa)
+ await p.getByText('Recovery saved locally',{exact:true}).waitFor()
  await p.setInputFiles('#upload',{name:'test.praatweb',buffer:bytes,mimeType:'application/octet-stream'})
  await wait(4)
- await p.waitForFunction(()=>document.querySelector('#recovery summary').textContent.includes('saved locally'))
+ // The status can still refer to the save made before the project import.
+ await waitForSavedLog(p,studio?'studio':'desktop',4)
  await p.reload()
  await p.getByText('Restore',{exact:true}).click()
  await wait(4)
