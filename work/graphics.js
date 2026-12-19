@@ -70,7 +70,10 @@ function graphUI(ctx){
      if(ctx.sound()!==s||k!==key)return
      try{
       const lo=Math.max(0,start-ms*.002),hi=Math.min(s.duration,end+ms*.002)
-      const script='Extract part: '+lo+', '+hi+', "rectangular", 1, "yes"\nTo Spectrogram: '+ms/1000+', '+args[2]+', '+Math.max(.0001,span/1400)+', '+Math.max(10,args[2]/400)+', "Gaussian"\nSave as binary file: "/out/view.Spectrogram"'
+      // Match the waveform and immediate FFT. Praat otherwise averages
+      // power across microphones. Slice first to limit the extra copy.
+      const channel=s.buffer.numberOfChannels>1?'Extract one channel: 1\n':''
+      const script='Extract part: '+lo+', '+hi+', "rectangular", 1, "yes"\n'+channel+'To Spectrogram: '+ms/1000+', '+args[2]+', '+Math.max(.0001,span/1400)+', '+Math.max(10,args[2]/400)+', "Gaussian"\nSave as binary file: "/out/view.Spectrogram"'
       const r=await ctx.run(script)
       if(ctx.sound()!==s||k!==key)return
       url=spectrogramImage(r.files[0][1],...args.slice(0,3),args[4]);native=true;draw()
@@ -108,18 +111,27 @@ function graphUI(ctx){
  function mark(){
   const v=ctx.view(),l=clamp(x(v.a),65,976),r=clamp(x(v.b),65,976)
   if($('mark'))$('mark').innerHTML=v.b<v.start||v.a>v.end?'':'<rect x="'+l+'" y="8" width="'+(r-l)+'" height="309" fill="#f5ab39" opacity=".26"/><path stroke="#ba5226" d="M'+l+' 8v309M'+r+' 8v309"/>'
-  $('time').textContent=v.a.toFixed(4)+' – '+v.b.toFixed(4)+' s   ·   Δ '+(v.b-v.a).toFixed(4)+' s'
+  $('time').textContent=v.a===v.b?'Cursor '+v.a.toFixed(4)+' s':'Interval '+v.a.toFixed(4)+' – '+v.b.toFixed(4)+' s   ·   Δ '+(v.b-v.a).toFixed(4)+' s'
  }
  const surface=$('surface')
  function mouse(e){
   const box=surface.getBoundingClientRect(),v=ctx.view()
   return v.start+clamp(((e.clientX-box.left)*1000/box.width-65)/911,0,1)*(v.end-v.start)
  }
- surface.onpointerdown=e=>{if(e.button!==0||!ctx.sound())return;surface.setPointerCapture(e.pointerId);anchor=mouse(e);ctx.select(anchor,anchor)}
+ surface.onpointerdown=e=>{
+  if(e.button!==0||anchor||!ctx.sound())return
+  surface.setPointerCapture(e.pointerId)
+  anchor={id:e.pointerId,x:e.clientX,time:mouse(e),drag:e.shiftKey}
+  ctx.select(anchor.time,anchor.time)
+ }
  surface.onpointermove=e=>{
   const s=ctx.sound();if(!s)return
   const t=mouse(e)
-  if(anchor!=null)ctx.select(Math.min(anchor,t),Math.max(anchor,t))
+  if(anchor?.id===e.pointerId){
+   // Ignore click jitter until a horizontal drag starts. Shift allows fine selections.
+   anchor.drag ||= e.shiftKey||Math.abs(e.clientX-anchor.x)>=4
+   if(anchor.drag)ctx.select(Math.min(anchor.time,t),Math.max(anchor.time,t))
+  }
   let parts=[t.toFixed(4)+' s']
   const tracks=currentTracks(s)
   if(tracks)for(const [kind,label] of [['pitch','F0'],['intensity','dB'],['formants',s.fastTrack?.active?'FastTrack F1–'+s.fastTrack.options.count:'F1–3']]){
@@ -128,7 +140,9 @@ function graphUI(ctx){
   }
   $('cursor').textContent=parts.join(' · ')
  }
- surface.onpointerup=surface.onpointercancel=()=>{anchor=null}
+ surface.onpointerup=surface.onpointercancel=surface.onlostpointercapture=e=>{
+  if(anchor?.id===e.pointerId)anchor=null
+ }
  for(let id of ['wave','spect','pitch','formants','pulses','intensity','win','db','topHz','pmin','pmax'])$(id).onchange=draw
  function figure(){
   if(!ctx.sound())throw Error('Choose a sound first.')

@@ -27,25 +27,34 @@ $('tabs').onclick=e=>{if(e.target.dataset.tab)tab(e.target.dataset.tab)}
 function showInfo(title,info){$('infoTitle').textContent=title;$('info').textContent=info||'Done.'}
 function addGrid(name,text){
  let o=grid?.name===name?grid:null
- if(!o){o={id:++seq,type:'TextGrid',name:unique(name)};objects.push(o)}
+ if(!o){o={id:++seq,type:'TextGrid',soundId:sound?.id,name:unique(name)};objects.push(o)}
  o.text=text;o.bytes=encode(text);grid=o;focus=o;selected=new Set([o.id]);list();refreshGrid()
 }
 function select(a,b){
  let max=sound?.duration||view.end
- view.a=Math.max(0,Math.min(a,max));view.b=Math.max(view.a,Math.min(b,max));graph.mark()
+ view.a=Math.max(0,Math.min(a,max));view.b=Math.max(view.a,Math.min(b,max));graph.mark();measureMode()
 }
-const ctx={sound:()=>sound,grid:()=>grid,view:()=>({...view}),select,download,run,result,message,addGrid,query:(o,cmd)=>runJob(cmd,[o])}
+const ctx={sound:()=>sound,grid:()=>grid,view:()=>({...view}),select,reveal,importGrid,hasName,download,run,result,message,addGrid,query:(o,cmd)=>runJob(cmd,[o])}
 const graph=graphUI(ctx),gridRefresh=gridUI($('grid'),ctx),synthRefresh=synthesisUI($('synthesis'),ctx),toolsRefresh=gridTools($('tools'),ctx),plotRefresh=objectPlot($('plot'),ctx)
 analysisUI($('analysis'),ctx);recordUI(ctx);spectrumUI($('spectrum'),ctx)
 function refreshGrid(){
  $('grid').hidden=!grid;$('detach').disabled=!grid;gridRefresh();toolsRefresh?.()
 }
+const pairButton=document.createElement('button')
+pairButton.textContent='Pair & edit'
+pairButton.onclick=()=>{
+ const pair=objects.filter(o=>selected.has(o.id)),g=pair.find(o=>o.type==='TextGrid'),s=pair.find(o=>o.buffer)
+ if(g&&s){g.soundId=s.id;activate(g,s);tab('annotation')}
+}
+$('newGrid').after(pairButton)
 function list(){
+ const chosen=objects.filter(o=>selected.has(o.id))
+ pairButton.hidden=chosen.length!==2||!chosen.some(o=>o.buffer)||!chosen.some(o=>o.type==='TextGrid')
  $('count').textContent=objects.length;$('list').replaceChildren()
  for(const o of objects){
   const btn=document.createElement('button'),label=document.createElement('small')
   label.textContent=o.id+'  ·  '+o.type
-  btn.append(label,document.createTextNode(o.name));btn.className=selected.has(o.id)?'on':''
+  btn.title=o.name;btn.append(label,document.createTextNode(o.name));btn.className=selected.has(o.id)?'on':''
   btn.onclick=e=>{
    if(e.ctrlKey||e.metaKey||e.shiftKey){
     if(selected.has(o.id))selected.delete(o.id);else selected.add(o.id)
@@ -67,19 +76,7 @@ function inspect(){
  $('objText').value=focus?.text||''
  $('objText').hidden=!focus?.text;plotRefresh(focus)
 }
-function activate(o){
- focus=o;selected=new Set(o?[o.id]:[])
- if(o?.type==='Sound'&&sound!==o){
-  stop();sound=o;grid=objects.find(x=>x.type==='TextGrid'&&stem(x.name)===stem(o.name))||null
-  view={start:0,end:o.duration,a:0,b:0};refreshSound()
- }else if(o?.type==='TextGrid'){
-  grid=o
-  if(!sound){let g=readTextGrid(o.text);view={start:g.xmin||0,end:g.xmax,a:g.xmin||0,b:g.xmin||0}}
-  refreshGrid()
- }
- list()
-}
-const stem=n=>n.replace(/\.[^.]+$/,'')
+/* OBJECT TOOLS */
 function refreshSound(){
  $('name').textContent=sound?.name||'Sound editor'
  $('meta').textContent=sound?sound.duration.toFixed(3)+' s  ·  '+sound.buffer.sampleRate+' Hz  ·  '+sound.buffer.numberOfChannels+' ch'+(sound.buffer.numberOfChannels>1?' (channel 1 displayed)':''):''
@@ -124,7 +121,7 @@ endfor`)
 function updateView(){
  $('pan').disabled=!sound||view.end-view.start>=sound.duration-1e-8
  $('pan').value=10000*view.start/(sound?.duration-(view.end-view.start)||1)
- graph.draw();refreshGrid()
+ graph.draw();if(!sound)graph.mark();measureMode();refreshGrid()
 }
 function viewport(start,size){
  if(!sound)return
@@ -219,15 +216,7 @@ for(const id of ['objInfo','objExport','objBinary'])$(id).onclick=async()=>{
 $('saveInfo').onclick=()=>download('Info.txt',new Blob([$('info').textContent]))
 $('saveScript').onclick=()=>download('Script.praat',new Blob([$('code').value]))
 $('save').onclick=()=>{for(let o of objects)if(selected.has(o.id))download(o.name,new Blob([o.bytes]))}
-$('rename').onclick=()=>{const n=prompt('Object filename',focus.name);if(!n)return;focus.name=unique(n,focus);list();$('name').textContent=sound?.name||'Sound editor';refreshGrid()}
 $('copy').onclick=async()=>activate(await make(focus.name,focus.bytes.slice()))
-$('remove').onclick=()=>{
- if(!focus)return
- if(selected.has(sound?.id)){stop();sound=null;view={start:0,end:1,a:0,b:0}}
- if(selected.has(grid?.id))grid=null
- for(let i=objects.length-1;i>=0;i--)if(selected.has(objects[i].id))objects.splice(i,1)
- focus=null;selected.clear();list();refreshSound()
-}
 $('addGrid').onclick=$('newGrid').onclick=()=>{
  if(!sound)return message('Open a sound first.')
  addGrid(unique(stem(sound.name)+'.TextGrid'),emptyGrid(sound.duration));tab('annotation')
@@ -256,7 +245,7 @@ for(const id of ['extract','cut','silence','reverse','combine'])$(id).onclick=as
 }
 
 $('project').onclick=()=>{
- const header=encode(JSON.stringify({format:'Praat Studio 1',items:objects.map(o=>[o.name,o.bytes.length]),code:$('code').value,sound:sound?.name,grid:grid?.name,focus:focus?.name,view}))
+ const header=encode(JSON.stringify({format:'Praat Studio 1',pairs:objectPairs("name"),items:objects.map(o=>[o.name,o.bytes.length]),code:$('code').value,sound:sound?.name,grid:grid?.name,focus:focus?.name,view}))
  const size=new Uint8Array(4);new DataView(size.buffer).setUint32(0,header.length,true)
  download('Session.praatweb',new Blob([size,header,...objects.map(o=>o.bytes)]))
 }
@@ -269,6 +258,7 @@ async function restore(bytes){
   map.set(name,await make(name,bytes.slice(i,i+n)));i+=n
  }
  $('code').value=h.code
+ for(const [gridName,soundName] of h.pairs||[])if(map.has(gridName)&&map.get(soundName)?.buffer)map.get(gridName).soundId=map.get(soundName).id
  if(map.get(h.sound)?.buffer)activate(map.get(h.sound))
  if(map.get(h.grid)?.type==='TextGrid')activate(map.get(h.grid))
  if(h.view&&Number.isFinite(h.view.start)&&Number.isFinite(h.view.end)&&h.view.end>h.view.start){
@@ -289,6 +279,7 @@ async function open(files){
  const g=added.find(o=>o.type==='TextGrid')
  if(g){activate(g);tab('annotation')}
  if(errors.length)message(errors.join(' / '),true)
+ else if(g&&!sound)message('TextGrid opened without a matching Sound. Select both objects to pair them.')
  else if(added.length)message('Opened '+added.length+' file(s).')
 }
 $('open').onclick=()=>$('upload').click()
@@ -400,7 +391,7 @@ const shortcutManager=createShortcutManager(shortcutCommands,{
  onChange:()=>updateShortcutHint()
 })
 function updateShortcutHint(){
- $('time').parentElement.querySelector('small').textContent='Drag to select · '+(shortcutManager.binding('play')||'Unassigned')+' to play'
+ $('time').parentElement.querySelector('small').textContent='Click for cursor · Shift-drag for fine intervals · '+(shortcutManager.binding('play')||'Unassigned')+' to play'
 }
 const shortcutDialog=document.createElement('dialog'),shortcutBody=document.createElement('div'),shortcutProfileSelect=document.createElement('select')
 shortcutDialog.id='shortcutDialog';shortcutDialog.style.cssText='max-width:min(850px,95vw);max-height:85vh;overflow:auto;color:inherit;background:white'
@@ -421,7 +412,7 @@ const recoveryInitialCode=$('code').value
 localRecovery('studio',{
  empty:()=>{if(!objects.length)demo()},
  snapshot:()=>({
-  items:objects.map(({id,name,type,bytes})=>({id,name,type,bytes})),
+  pairs:objectPairs("id"),items:objects.map(({id,name,type,bytes})=>({id,name,type,bytes})),
   code:$('code').value,sound:sound?.id,grid:grid?.id,focus:focus?.id,
   selected:[...selected],view:{...view}
  }),
@@ -434,6 +425,7 @@ localRecovery('studio',{
    for(const item of state.items)restored.set(item.id,await make(item.name,item.bytes))
   }catch(error){objects.splice(count);throw error}
   $('code').value=state.code||''
+  for(const [g,s] of state.pairs||[])if(find(g)&&find(s)?.buffer)find(g).soundId=find(s).id
   if(find(state.sound))activate(find(state.sound))
   if(find(state.grid))activate(find(state.grid))
   focus=find(state.focus)||focus

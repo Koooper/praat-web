@@ -50,7 +50,7 @@ body.detached .win{inset:0!important;width:100vw!important;height:100vh!importan
 
 /* Keep engine controls visible while desktop windows and menus are open. */
 header>div:has(#status){display:flex!important;position:fixed;bottom:0;left:0;right:205px;min-height:29px;padding:2px 8px;background:#eee;border-top:1px solid #888;z-index:50001;justify-content:space-between}
-header #rec,header #open,header #project,header #meter{display:none!important}
+header #recordSettings,header #rec,header #open,header #project,header #meter{display:none!important}
 header #status{white-space:normal;overflow-wrap:anywhere;flex:1;font-variant-numeric:tabular-nums}
 #msg{bottom:29px;right:205px}
 @media(max-width:700px){header>div:has(#status){bottom:30px;right:0}#msg{bottom:59px;right:0}}

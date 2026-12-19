@@ -58,7 +58,7 @@ function localRecovery(key, api) {
  function schedule() { clearTimeout(timer); timer = setTimeout(save, 1500) }
  async function save() {
   if (!ready || !db || !enabled || pending || busy || !dirty) return
-  const state = api.snapshot(), signature = JSON.stringify([state.code, state.items.map(o => [o.id, o.name, o.type, o.bytes.length]), state.sound, state.grid, state.focus, state.selected, state.view])
+  const state = api.snapshot(), signature = JSON.stringify([state.code, state.pairs, state.items.map(o => [o.id, o.name, o.type, o.bytes.length]), state.sound, state.grid, state.focus, state.selected, state.view])
   if (!last && !revision && !state.items.length && state.code === initial.code) return
   const changed = state.items.filter(o => refs.get(o.id) !== o.bytes)
   if (signature === last && !changed.length) return

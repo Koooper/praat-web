@@ -49,7 +49,7 @@ const left=el('div'),actions=el('div');left.id='objLeft';actions.id='actions'
 const tap=id=>()=>$(id).click(),toggle=id=>()=>{$(id).click();bring('editor')}
 const objectsWidth=Math.min(555,Math.max(415,innerWidth*.43))
 frame('objects','Praat Objects',10,46,objectsWidth,Math.min(630,innerHeight-86),left,actions)
-mount(left,mount(el('div','spread'),el('span','','Objects:'),$('count')),$('list'),mount(el('div','row'),$('rename'),$('copy'),button('Info',()=>{$('objInfo').click()}),button('Inspect',()=>tab('inspect')),$('remove')),mount(el('div','row'),$('example'),$('newGrid'),button('View & Edit',()=>editSelected())))
+mount(left,mount(el('div','spread'),el('span','','Objects:'),$('count')),restoreButton,$('list'),mount(el('div','row'),$('rename'),$('copy'),button('Info',()=>{$('objInfo').click()}),button('Inspect',()=>tab('inspect')),$('remove')),mount(el('div','row'),$('example'),$('newGrid'),button('View & Edit',()=>editSelected())))
 const page=el('div')
 frame('picture','Praat Picture',innerWidth<850?26:objectsWidth+24,49,Math.min(670,innerWidth-objectsWidth-34<390?650:innerWidth-objectsWidth-34),720,page)
 frame('editor','Sound editor',Math.max(4,Math.min(110,innerWidth*.06)),72,Math.min(1160,innerWidth*.89),innerHeight-115,$('editor'))
@@ -77,9 +77,9 @@ function drawCurrent(mode){plotMode=mode;bring('picture');pictureDesk.draw()}
 function editSelected(){
  const group=objects.filter(o=>selected.has(o.id)),s=group.find(o=>o.buffer),g=group.find(o=>o.type==='TextGrid')
  if(!s&&!g){if(focus)tab('inspect');else message('Select an object first.');return}
- if(s&&sound!==s){stop();sound=s;view={start:0,end:s.duration,a:0,b:0};refreshSound()}
- grid=g||null
- if(g&&!s&&sound&&Math.abs(readTextGrid(g.text).xmax-sound.duration)>.001){sound=null;const m=readTextGrid(g.text);view={start:m.xmin||0,end:m.xmax,a:0,b:0};refreshSound()}
+ if(g&&s){if(group.length!==2)return message('Select one Sound and one TextGrid to pair.',true);g.soundId=s.id;useGrid(g,s)}
+ else if(g)useGrid(g)
+ else {if(sound!==s)activate(s);grid=null}
  refreshGrid();sync();bring('editor')
 }
 function menu(anchor,items){
@@ -143,7 +143,7 @@ const shortcutManager=createShortcutManager(commands,{
 })
 function shortcutLabel(id){return shortcutManager.binding(id)}
 function updateHints(){
- $('time').parentElement.querySelector('small').textContent='Drag to select · '+(shortcutManager.binding('play')||'Unassigned')+' to play'
+ $('time').parentElement.querySelector('small').textContent='Click for cursor · Shift-drag for fine intervals · '+(shortcutManager.binding('play')||'Unassigned')+' to play'
 }
 profileSelect.onchange=()=>{profile=profileSelect.value;try{localStorage.praatKeys=profile}catch{};updateHints();shortcutManager.cancel();message('Shortcut profile: '+profile)}
 mount(prefs,el('p','','Shortcut profile'),profileSelect)
@@ -162,6 +162,7 @@ function sync(){
  const act=(t,f)=>actions.append(button(t,f)),sub=(t,items)=>act(t+'  ▸',e=>menu(e.currentTarget,items))
  if(!focus)return
  const chosen=objects.filter(o=>selected.has(o.id))
+ const pair=chosen.length===2&&chosen.some(o=>o.buffer)&&chosen.some(o=>o.type==='TextGrid')
  if(nativeActions.length)act('Native commands…',()=>{
   const doc=actions.ownerDocument
   NativeRegistry.open(nativeActions,chosen,action=>{
@@ -173,8 +174,9 @@ function sync(){
  })
  if(chosen.some(o=>pictureDesk.supports(o)))act("Create figure…",()=>{bring("picture");pictureDesk.figure()})
  if(chosen.some(o=>o.buffer||o.type==='TextGrid')){
-  act('View & Edit',editSelected)
+  act(pair?'Pair & edit':'View & Edit',editSelected)
   if(chosen.some(o=>o.buffer)){
+   if(!chosen.includes(sound))return
    act('Play',()=>play());actions.append(el('hr'))
    sub('Draw',[['Draw...',()=>drawCurrent('editor')],['Draw visible sound...',()=>tab('picture')]])
    sub('Query',[['Get total duration',()=>query(sound.duration)],['Get sampling frequency',()=>query(sound.buffer.sampleRate)],['Get number of samples',()=>query(sound.buffer.length)],['Get number of channels',()=>query(sound.buffer.numberOfChannels)],['Measure selection',tap('measure')]])

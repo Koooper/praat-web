@@ -10,6 +10,10 @@ Select objects in the desktop and choose **Native commands…** to search Praat�
 
 Both interfaces offer local IndexedDB recovery and cancellable worker tasks. FastTrack reports completed candidates. To check the formant scores and CSV against a native build, run `node work/test-fasttrack-parity.mjs /path/to/praat_barren` from the repository root. The engine fork runs this comparison on the pinned web revision.
 
+## Recorder roadmap
+
+> **Fieldwork note** — Aim for finer recording control than native Praat. Priorities include selectable channel routing, sample rate and format, input monitoring before capture, and hardware gain where devices expose it. Keep requested and actual device settings visible separately.
+
 ## Build
 
 Use Node.js 24 and desktop Chrome. Run these commands from the repository root.

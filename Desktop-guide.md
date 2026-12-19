@@ -12,11 +12,23 @@ The engine bar shows elapsed time and queued tasks. FastTrack reports each ceili
 
 Objects and Picture open independently. Drag a title bar, resize from the lower-right corner, double-click the title bar to maximize, or use ↗ for a separate browser window. Allow pop-ups for the local page if needed. Dock returns that window to the main page. Keep the main page open. Closing a panel hides it; the top strip and Windows menu reopen it. Save a session before leaving the page.
 
+## Recording takes
+
+Under **New → Recording settings…**, choose a microphone and preview the next filename. A pattern such as `{speaker}_{session}_{date}_{take}` increments the take number automatically. You can also use `{time}`. The browser remembers these settings, including speaker and session names. Use coded identifiers on shared computers.
+
+Echo cancellation, noise suppression and automatic gain are requested off by default. The recording dialog shows what the device reports. The peak warning defaults to −3 dBFS and does not change microphone gain. Recent peaks lists the last 12 takes in this tab. If the microphone disconnects, audio already captured is retained where available.
+
+**Stop and add to Objects** keeps a mono WAV in the workspace. Use Save to download it.
+
 ## Objects and editing
 
 Use Open to import audio, annotation files, scripts, native analysis objects or a .praatweb session. Demo sound provides a quick test. Select an object and use the right-hand actions. Double-click to open it. Ctrl-click a Sound and TextGrid together and use View & Edit. One shared time editor follows the active sound and grid. Save individual files with Save. Cut, paste, reverse and silence in the Edit menu modify the in-memory Sound with undo. Edits use 16-bit WAV when saved. Duration-changing edits require the Sound to be open without a grid.
 
 Analysis commands open a parameter form. Run analysis creates objects and displays results in Info. Inspect shows graphs for the core acoustic classes and tiers. For other readable classes the inspector shows searchable native fields. The Query menu exposes the serialized data. The browser does not duplicate every specialized native class editor.
+
+Rename changes the working filename and future downloads while keeping the extension. **Restore removed** brings back the last removed group. Repeat to restore earlier groups. Removed objects stay in this tab only and are excluded from sessions and recovery. Closing or reloading clears the bin.
+
+Click for a cursor or drag at least four horizontal pixels for an interval. Shift-drag bypasses that threshold. The measurement button shows whether it will measure a cursor or interval means. **Cursor at midpoint** turns a selection into one measurement point. The analysis dialog shows relevant parameters, equivalent milliseconds and whether the analysis uses a selection.
 
 ### Native commands
 
@@ -50,7 +62,11 @@ The desktop bundle includes Santiago Barreda’s [FastTrack](https://github.com/
 
 ## IPA
 
-Click at a time and press Enter to add a boundary or point. Type into the field above the waveform. Ctrl+Alt+K toggles the IPA keyboard. Search by Unicode name, symbol or Praat code. Click to insert at the caret or replace the highlighted text. Type a backslash followed by sw for schwa. Shift+arrows move between tiers and intervals. Export long or short TextGrid from the editor.
+For automatic pairing, use matching filename stems and time domains. For different names, select one Sound and one TextGrid and choose **Pair & edit**. A grid can also open alone.
+
+Click at a time and press Enter to add a boundary or point. In the label field use Ctrl+Enter to advance and Ctrl+Shift+Enter to go back. Ctrl+Alt+K toggles the IPA keyboard. Search by Unicode name, symbol or Praat code. Click to insert at the caret or replace the highlighted text. Type a backslash followed by sw for schwa. Outside the field, Shift+arrows move between tiers and intervals. Switching tiers follows the selection start.
+
+Select a boundary directly or choose the interval to its right. Deleting joins both labels in order. **Snap to zero crossing** moves the boundary or point to the nearest usable crossing on channel 1. Undo restores the edit and selection. Export long or short TextGrid from the editor.
 
 ## Source
 

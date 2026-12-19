@@ -6,7 +6,11 @@ Open outputs/Praat.html in desktop Chrome. The page includes the Praat engine an
 
 Open or drop a WAV, or use Record and allow microphone access. The recording controls allow cancellation or saving as a mono WAV. Use headphones during recording. Microphone availability depends on the browser, the security context, OS settings and input device. If a browser refuses capture from a local file, serve the outputs directory on localhost.
 
-Click for a cursor or drag for a selection. Space toggles playback outside form controls. Zoom selection and the horizontal slider control the view. Measure selection queries Praat for pitch, intensity and formants. An interval also gives RMS. The sound editing controls produce new 16-bit PCM WAVs. The original stays in Objects. The waveform displays channel one.
+Open **Recording settings…** beside Record to select the input, set a naming pattern, request microphone processing options and choose a peak warning threshold. Stop adds a take to Objects. Save downloads it. See the [recording guide](../Desktop-guide.md#recording-takes).
+
+Click for a cursor or drag four pixels for a selection. Shift-drag selects smaller intervals. **Cursor at midpoint** collapses the selected range. Space toggles playback outside form controls. Zoom selection and the horizontal slider control the view. Measure queries Praat for pitch, intensity and formants. An interval also gives RMS. The sound editing controls produce new 16-bit PCM WAVs. The original stays in Objects. Waveform and spectrogram display channel one.
+
+Select a Sound and TextGrid and choose **Pair & edit** to link different filenames. In the label field, Ctrl+Enter advances, Ctrl+Shift+Enter goes back. **Restore removed** recovers the most recently removed objects until reload or close. The bin is excluded from saved sessions and recovery.
 
 A fast Hann FFT preview is replaced by the Gaussian spectrogram from Praat when available. The status beside Recalculate identifies the current renderer. The spectrogram uses 6 dB/octave pre-emphasis and 0.2 dynamic compression. The blue pitch scale appears at right. The left scale applies to the spectrogram and red formants. The green intensity scale spans 30 to 100 dB. The cursor readout uses sampled tracks. Use Measure selection for direct engine queries. Change analysis parameters and press Recalculate to refresh tracks. For sounds over 90 seconds, start the track computation manually.
 

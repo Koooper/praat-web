@@ -17,12 +17,35 @@
   };
   window.analysisUI = function(root, ctx) {
     root.innerHTML = `<style>.analysis-panel{display:grid;gap:10px;color:#234c4b;font:14px system-ui}.analysis-panel .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.analysis-panel label{display:grid;gap:3px}.analysis-panel input,.analysis-panel select,.analysis-panel button{font:inherit;border:1px solid #a9c3bd;border-radius:5px;padding:6px;background:#fffef9;color:#173f3e}.analysis-panel button{background:#176f6a;color:white;cursor:pointer}.analysis-panel small{color:#546b68}</style><div class="analysis-panel"><strong>Praat analyses</strong><div class="grid"><label>Analysis<select data-k="kind"><option value="pitch">Pitch</option><option value="intensity">Intensity</option><option value="formant">Formants</option><option value="harmonicity">Harmonicity (HNR)</option><option value="spectrum">Spectrum</option><option value="spectrogram">Spectrogram</option><option value="pulses">Pulses</option><option value="voice">Voice measures</option><option value="mfcc">MFCC</option><option value="lpc">LPC</option><option value="ltas">Long-term average spectrum (LTAS)</option><option value="cepstrum">Power cepstrum</option><option value="powercepstrogram">Power cepstrogram and CPPS</option><option value="autocorrelation">Autocorrelation</option><option value="cochleagram">Cochleagram</option><option value="report">Full voice report</option></select></label><label>Pitch floor (Hz)<input data-k="floor" type="number" value="75" min="1"></label><label>Pitch ceiling (Hz)<input data-k="ceiling" type="number" value="600" min="1"></label><label>Time step (s; 0 = auto)<input data-k="step" type="number" value="0" min="0" step="0.001"></label><label>Max formant / frequency (Hz)<input data-k="maxform" type="number" value="5500" min="1"></label><label>Number of formants<input data-k="nform" type="number" value="5" min="1" step="0.5"></label><label>Formant window (s)<input data-k="window" type="number" value="0.025" min="0.001" step="0.001"></label></div><button type="button">Run analysis</button><small>Analyses use the full selected sound. Voice measures and voice report use the selected time interval when present. Results include native Praat objects.</small></div>`;
+    const kind=root.querySelector('[data-k=kind]')
+    const note=root.querySelector('small')
+    function annotate(){
+      const command=defs[kind.value]?.[1]||'{floor} {ceiling}'
+      const hints=[]
+      for(const field of root.querySelectorAll('input[data-k]')){
+        const key=field.dataset.k
+        const used=command.includes('{'+key+'}')
+        field.parentElement.hidden=!used
+        field.parentElement.style.display=used?'grid':'none'
+        if(used&&(key==='window'||key==='step')){
+          const value=+field.value
+          hints.push((key==='step'?'Frame spacing':'Window')+' '+(key==='step'&&value===0?'automatic':+(value*1000).toFixed(4)+' ms'))
+        }
+      }
+      if(kind.value==='spectrogram')hints.push('5 ms Gaussian window, 2 ms frame spacing, 20 Hz frequency step')
+      if(kind.value==='formant')hints.push('Half steps are allowed. Each formant adds two LPC coefficients.')
+      hints.push(['voice','report'].includes(kind.value)?'Uses the selected interval, or the whole Sound at a cursor.':'Uses the whole Sound, even with an interval selected.')
+      note.textContent=hints.join(' · ')
+    }
+    root.addEventListener('input',annotate)
+    kind.addEventListener('change',annotate)
+    annotate()
     const button=root.querySelector('button'); root.addEventListener('input', e=>{const k=e.target.dataset.k; const n=+e.target.value; if(k in settings && Number.isFinite(n) && n >= (k==='step'?0:0.000001)) settings[k]=n;});
     button.onclick=async()=>{
       const sound=ctx.sound(); if(!sound){ctx.message('Select a sound first.');return}
       const v={}; for(const e of root.querySelectorAll('[data-k]')) v[e.dataset.k]=e.value;
       for(const k of ['floor','ceiling','step','maxform','nform','window']) if(!Number.isFinite(+v[k]) || +v[k] < (k==='step'?0:0.000001)){ctx.message('Enter valid positive analysis settings.');return}
-      if(+v.floor>=+v.ceiling){ctx.message('Pitch ceiling must exceed pitch floor.');return}
+      if(!root.querySelector('[data-k=ceiling]').parentElement.hidden&&+v.floor>=+v.ceiling){ctx.message('Pitch ceiling must exceed pitch floor.');return}
       settings = Object.fromEntries(['floor','ceiling','step','nform','maxform','window'].map(k=>[k,+v[k]]));
       let script, title;
       if(v.kind==='report'){

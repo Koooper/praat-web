@@ -15,16 +15,145 @@ function serialize(g,short=false){let out=short?['File type = "ooTextFile"','Obj
 window.readTextGrid=parse; window.writeTextGrid=serialize;
 window.emptyGrid=d=>serialize({xmax:Math.max(0.001,+d||1),tiers:[{type:'IntervalTier',name:'intervals',items:[{a:0,b:Math.max(0.001,+d||1),text:''}]}]});
 window.gridUI=function(root,ctx){
- root.innerHTML=`<style>.tg{font:13px system-ui;color:#243c3a}.tg button,.tg select,.tg input{font:inherit;color:inherit;border:1px solid #b6c9c2;border-radius:5px;background:#fff;padding:5px}.tg button{cursor:pointer}.tg button:hover{background:#e2f3ed}.tg .bar{display:flex;gap:5px;flex-wrap:wrap;margin:7px 0}.tg svg{width:100%;display:block;background:#fffdf5;border:1px solid #d7e3dc;touch-action:none}.tg .edit{display:flex;align-items:center;gap:6px;margin-top:7px}.tg .edit input{flex:1;min-width:0}.tg .muted{color:#607b74}.tg label.upload{border:1px solid #b6c9c2;border-radius:5px;padding:5px;cursor:pointer;background:white}</style><div class="tg"><div class="bar"><button data-act="new">New grid</button><label class="upload">Import<input type="file" accept=".TextGrid,.textgrid,.txt" hidden></label><button data-act="long">Export long</button><button data-act="short">Export short</button><button data-act="undo">Undo</button><button data-act="redo">Redo</button></div><div class="bar"><button data-act="interval">+ Interval tier</button><button data-act="point">+ Point tier</button><button data-act="rename">Rename tier</button><button data-act="removeTier">Remove tier</button><button data-act="add">Add boundary / point</button><button data-act="delete">Delete boundary / point</button></div><div class="muted status">Select an interval or point. Drag a boundary or point to move it.</div><svg role="img" aria-label="TextGrid tiers"></svg><div class="edit"><span class="which">Label</span><input class="label" aria-label="Selected interval or point label" placeholder="Select an interval or point"><button data-act="apply">Apply label</button></div></div>`;
+ root.innerHTML=`<style>.tg{font:13px system-ui;color:#243c3a}.tg button,.tg select,.tg input{font:inherit;color:inherit;border:1px solid #b6c9c2;border-radius:5px;background:#fff;padding:5px}.tg button{cursor:pointer}.tg button:hover{background:#e2f3ed}.tg .bar{display:flex;gap:5px;flex-wrap:wrap;margin:7px 0}.tg svg{width:100%;display:block;background:#fffdf5;border:1px solid #d7e3dc;touch-action:none}.tg .edit{display:flex;align-items:center;gap:6px;margin-top:7px}.tg .edit input{flex:1;min-width:0}.tg .muted{color:#607b74}.tg label.upload{border:1px solid #b6c9c2;border-radius:5px;padding:5px;cursor:pointer;background:white}</style><div class="tg"><div class="bar"><button data-act="new">New grid</button><label class="upload">Import<input type="file" accept=".TextGrid,.textgrid,.txt" hidden></label><button data-act="long">Export long</button><button data-act="short">Export short</button><button data-act="undo">Undo</button><button data-act="redo">Redo</button></div><div class="bar"><button data-act="interval">+ Interval tier</button><button data-act="point">+ Point tier</button><button data-act="rename">Rename tier</button><button data-act="removeTier">Remove tier</button><button data-act="add">Add boundary / point</button><button data-act="delete">Delete left boundary / point</button><button data-act="zero" title="Move left boundary or point to the nearest zero crossing on channel 1">Snap to zero crossing</button></div><div class="muted status">Select an interval or point. Drag a boundary or point to move it.</div><svg role="img" aria-label="TextGrid tiers"></svg><div class="edit"><span class="which">Label</span><input class="label" aria-label="Selected interval or point label" title="Ctrl+Enter for next label, Ctrl+Shift+Enter for previous" placeholder="Select an interval or point"><button data-act="apply">Apply label</button></div></div>`;
  const svg=root.querySelector('svg'), input=root.querySelector('.label'), status=root.querySelector('.status');let g=null,id=null,raw=null,ti=0,ii=0,undo=[],redo=[],drag=null;
  const clone=x=>JSON.parse(JSON.stringify(x));const current=()=>g&&g.tiers[ti];const item=()=>current()&&current().items[ii];
  function save(){if(!g)return;let obj=ctx.grid();if(!obj)return;raw=serialize(g);ctx.addGrid(obj.name,raw)}
- function change(fn){if(!g)return;undo.push(clone(g));if(undo.length>100)undo.shift();redo=[];fn();save();draw()}
- function draw(){if(g){ti=Math.max(0,Math.min(ti,g.tiers.length-1));ii=Math.max(0,Math.min(ii,(current()?.items.length||1)-1))}let v=ctx.view(), t=current();svg.innerHTML='';if(!g){svg.setAttribute('viewBox','0 0 1000 65');status.textContent='Create or select a TextGrid to edit.';input.value='';return}status.textContent='Select an interval or point. Drag a boundary or point to move it.';let h=Math.max(65,g.tiers.length*64);svg.setAttribute('viewBox',`0 0 1000 ${h}`);const ns='http://www.w3.org/2000/svg', x=s=>65+(s-v.start)/(v.end-v.start||1)*911;function el(tag,attrs,txt){let n=document.createElementNS(ns,tag);for(let k in attrs)n.setAttribute(k,attrs[k]);if(txt!==undefined)n.textContent=txt;svg.appendChild(n);return n}g.tiers.forEach((tier,k)=>{let y=k*64;el('rect',{x:0,y,width:1000,height:64,fill:k===ti?'#ffffff':'#fffdf7',stroke:'#d6e6df'});let title=el('text',{x:6,y:y+30,fill:'#345d53','font-size':14},tier.name.slice(0,8));title.addEventListener('click',()=>{ti=k;ii=0;draw()});tier.items.forEach((it,j)=>{if(tier.type==='IntervalTier'){let left=Math.max(65,x(it.a)),right=Math.min(976,x(it.b));if(right>=left){let rect=el('rect',{x:left,y:y+5,width:Math.max(0,right-left),height:52,fill:k===ti&&j===ii?'#ffff80':'transparent',stroke:'#777777'});rect.addEventListener('click',()=>{ti=k;ii=j;ctx.select(it.a,it.b);draw()});el('text',{x:(left+right)/2,y:y+34,'text-anchor':'middle','font-size':15,fill:'#254a40','pointer-events':'none'},it.text.slice(0,40));}if(j>0 && x(it.a)>=65&&x(it.a)<=976){let line=el('line',{x1:x(it.a),x2:x(it.a),y1:y+3,y2:y+61,stroke:'#124abd','stroke-width':4,cursor:'ew-resize'});line.addEventListener('pointerdown',e=>startDrag(e,k,j))}}else if(x(it.time)>=65&&x(it.time)<=976){let xx=x(it.time);let line=el('line',{x1:xx,x2:xx,y1:y+4,y2:y+59,stroke:k===ti&&j===ii?'#b96931':'#124abd','stroke-width':4,cursor:'ew-resize'});line.addEventListener('pointerdown',e=>startDrag(e,k,j));el('text',{x:xx+4,y:y+25,'font-size':14,fill:'#254a40','pointer-events':'none'},it.text.slice(0,25))}})});input.value=item()?.text||'';input.parentElement.querySelector('.which').textContent=t?`${t.name}: label`:'Label'}
- function startDrag(e,k,j){if(e.button!==0)return;e.preventDefault();ti=k;ii=j;let t=current(),it=item();ctx.select(t.type==='TextTier'?it.time:it.a,t.type==='TextTier'?it.time:it.b);drag={k,j,before:clone(g)};svg.setPointerCapture(e.pointerId);draw()}
- svg.addEventListener('pointermove',e=>{if(!drag)return;let v=ctx.view(), box=svg.getBoundingClientRect(), p=(e.clientX-box.left)/box.width*1000-65;let time=Math.max(g.xmin||0,Math.min(g.xmax,v.start+p/911*(v.end-v.start)));let t=g.tiers[drag.k],it=t.items[drag.j];if(t.type==='TextTier'){let lo=drag.j?t.items[drag.j-1].time+0.000001:(g.xmin||0),hi=drag.j<t.items.length-1?t.items[drag.j+1].time-0.000001:g.xmax;it.time=Math.max(lo,Math.min(hi,time))}else{let prev=t.items[drag.j-1];time=Math.max(prev.a+0.000001,Math.min(it.b-0.000001,time));prev.b=it.a=time}draw()});svg.addEventListener('pointerup',()=>{if(drag){undo.push(drag.before);redo=[];drag=null;save();draw()}});
- root.addEventListener('click',e=>{let action=e.target.dataset.act;if(!action)return;if(action==='new'){let s=ctx.sound();if(!s){ctx.message('Select a sound first.');return}ctx.addGrid((s.name||'Sound')+' '+Date.now()+'.TextGrid',window.emptyGrid(s.duration));return}if(!g){ctx.message('Select a TextGrid first.');return}let t=current(),it=item(),v=ctx.view(),at=Math.max(g.xmin||0,Math.min(g.xmax,(v.a+v.b)/2));if(action==='undo'&&undo.length){redo.push(clone(g));g=undo.pop();save();draw()}else if(action==='redo'&&redo.length){undo.push(clone(g));g=redo.pop();save();draw()}else if(action==='long'||action==='short')ctx.download((ctx.grid()?.name||'grid').replace(/\.TextGrid$/i,'')+'.TextGrid',new Blob([serialize(g,action==='short')],{type:'text/plain;charset=utf-8'}));else if(action==='interval'||action==='point'){let name=prompt('Tier name',action==='point'?'points':'intervals');if(name!==null)change(()=>{g.tiers.push({name,type:action==='point'?'TextTier':'IntervalTier',items:action==='point'?[]:[{a:g.xmin||0,b:g.xmax,text:''}]});ti=g.tiers.length-1;ii=0})}else if(action==='rename'&&t){let n=prompt('Tier name',t.name);if(n!==null)change(()=>t.name=n)}else if(action==='removeTier'&&t){change(()=>{g.tiers.splice(ti,1);ti=Math.max(0,ti-1);ii=0})}else if(action==='apply'&&it){if(it.text!==input.value)change(()=>it.text=input.value);typing=false}else if(action==='add'&&t){if(t.type==='TextTier'){if(t.items.some(x=>Math.abs(x.time-at)<1e-6)){ctx.message('A point already exists here.');return}change(()=>{t.items.push({time:at,text:''});t.items.sort((a,b)=>a.time-b.time);ii=t.items.findIndex(x=>x.time===at)})}else{let j=t.items.findIndex(x=>at>x.a+1e-6&&at<x.b-1e-6);if(j<0){ctx.message('Place the cursor inside an interval.');return}change(()=>{let x=t.items[j];t.items.splice(j,1,{a:x.a,b:at,text:x.text},{a:at,b:x.b,text:''});ii=j+1})}}else if(action==='delete'&&t&&it){if(t.type==='TextTier')change(()=>{t.items.splice(ii,1);ii=Math.max(0,ii-1)});else if(ii>0)change(()=>{t.items[ii-1].b=it.b;t.items.splice(ii,1);ii--});else ctx.message('Select an interval after the boundary to remove.') }});
- input.addEventListener('keydown',e=>{if(e.key==='Enter')input.parentElement.querySelector('[data-act=apply]').click()});root.querySelector('input[type=file]').addEventListener('change',async e=>{let f=e.target.files[0];if(!f)return;try{let text=await f.text();parse(text);ctx.addGrid(f.name,text);ctx.message('TextGrid imported.')}catch(err){ctx.message('Could not import TextGrid: '+err.message)}e.target.value=''});
+ function snapshot(){
+  const {a,b}=ctx.view()
+  return {g:clone(g),ti,ii,a,b}
+ }
+ function remember(before=snapshot()){
+  undo.push(before)
+  if(undo.length>100)undo.shift()
+  redo=[]
+ }
+ function restore(from,to){
+  if(!from.length)return
+  typing=false
+  to.push(snapshot())
+  const state=from.pop()
+  g=state.g;ti=state.ti;ii=state.ii
+  save();selectTime(state.a,state.b);draw()
+ }
+ function change(fn){
+  if(!g)return
+  typing=false
+  remember();fn();save();draw()
+ }
+ function selectTime(a,b,reveal=true){
+  ctx.select(a,b)
+  if(reveal)ctx.reveal?.(a,b)
+ }
+ function selectItem(reveal=true){
+  const it=item()
+  if(it)selectTime(it.time??it.a,it.time??it.b,reveal)
+ }
+ function draw(){if(g){ti=Math.max(0,Math.min(ti,g.tiers.length-1));ii=Math.max(0,Math.min(ii,(current()?.items.length||1)-1))}let v=ctx.view(), t=current();svg.innerHTML='';if(!g){svg.setAttribute('viewBox','0 0 1000 65');status.textContent='Create or select a TextGrid to edit.';input.value='';return}status.textContent='Drag a boundary or point to move it. In a label, Ctrl+Enter advances and Ctrl+Shift+Enter goes back.';let h=Math.max(65,g.tiers.length*64);svg.setAttribute('viewBox',`0 0 1000 ${h}`);const ns='http://www.w3.org/2000/svg', x=s=>65+(s-v.start)/(v.end-v.start||1)*911;function el(tag,attrs,txt){let n=document.createElementNS(ns,tag);for(let k in attrs)n.setAttribute(k,attrs[k]);if(txt!==undefined)n.textContent=txt;svg.appendChild(n);return n}g.tiers.forEach((tier,k)=>{let y=k*64;el('rect',{x:0,y,width:1000,height:64,fill:k===ti?'#ffffff':'#fffdf7',stroke:'#d6e6df'});let title=el('text',{x:6,y:y+30,fill:'#345d53','font-size':14},tier.name.slice(0,8));title.addEventListener('click',()=>chooseTier(k));tier.items.forEach((it,j)=>{if(tier.type==='IntervalTier'){let left=Math.max(65,x(it.a)),right=Math.min(976,x(it.b));if(right>=left){let rect=el('rect',{x:left,y:y+5,width:Math.max(0,right-left),height:52,fill:k===ti&&j===ii?'#ffff80':'transparent',stroke:'#777777'});rect.addEventListener('click',()=>choose(k,j,false));el('text',{x:(left+right)/2,y:y+34,'text-anchor':'middle','font-size':15,fill:'#254a40','pointer-events':'none'},it.text.slice(0,40));}if(j>0 && x(it.a)>=65&&x(it.a)<=976){let line=el('line',{x1:x(it.a),x2:x(it.a),y1:y+3,y2:y+61,stroke:'#124abd','stroke-width':4,cursor:'ew-resize'});line.addEventListener('pointerdown',e=>startDrag(e,k,j))}}else if(x(it.time)>=65&&x(it.time)<=976){let xx=x(it.time);let line=el('line',{x1:xx,x2:xx,y1:y+4,y2:y+59,stroke:k===ti&&j===ii?'#b96931':'#124abd','stroke-width':4,cursor:'ew-resize'});line.addEventListener('pointerdown',e=>startDrag(e,k,j));el('text',{x:xx+4,y:y+25,'font-size':14,fill:'#254a40','pointer-events':'none'},it.text.slice(0,25))}})});input.value=item()?.text||'';input.parentElement.querySelector('.which').textContent=t?`${t.name}: label`:'Label'}
+ function startDrag(e,k,j){
+  if(e.button!==0||drag)return
+  e.preventDefault()
+  choose(k,j,false)
+  drag={before:snapshot(),pointer:e.pointerId}
+  svg.setPointerCapture(e.pointerId)
+ }
+ svg.addEventListener('pointermove',e=>{
+  if(drag?.pointer!==e.pointerId)return
+  const v=ctx.view(), box=svg.getBoundingClientRect()
+  const p=(e.clientX-box.left)/box.width*1000-65
+  const time=v.start+p/911*(v.end-v.start)
+  const t=current(),it=item()
+  if(t.type==='TextTier'){
+   const lo=ii?t.items[ii-1].time+0.000001:(g.xmin||0)
+   const hi=ii<t.items.length-1?t.items[ii+1].time-0.000001:g.xmax
+   it.time=Math.max(lo,Math.min(hi,time))
+  }else{
+   const prev=t.items[ii-1]
+   prev.b=it.a=Math.max(prev.a+0.000001,Math.min(it.b-0.000001,time))
+  }
+  selectItem(false)
+  draw()
+ })
+ function finishDrag(e){
+  if(drag?.pointer!==e.pointerId)return
+  const {before}=drag
+  drag=null
+  const old=before.g.tiers[ti].items[ii]
+  if(old.time!==item().time||old.a!==item().a){
+   remember(before);save();draw()
+  }
+ }
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])svg.addEventListener(event,finishDrag)
+
+ function targetIndex(t){
+  const {a,b}=ctx.view()
+  if(a===b){
+   const j=t.items.findIndex(x=>(x.time??x.a)===a)
+   if(j>=0)return j
+  }
+  return ii
+ }
+ function removeMark(t){
+  const j=targetIndex(t)
+  if(t.type==='TextTier')change(()=>{t.items.splice(j,1);ii=Math.max(0,j-1)})
+  else if(j>0)change(()=>{
+   const left=t.items[j-1],right=t.items[j]
+   left.b=right.b
+   left.text+=right.text
+   t.items.splice(j,1);ii=j-1
+  })
+  else return ctx.message('Select the interval to the right of the boundary to remove.')
+  selectItem()
+ }
+ async function snap(t){
+  const sound=ctx.sound(), revision=sound?.revision, text=raw
+  if(!sound)return ctx.message('Open this TextGrid with a Sound first.')
+  const j=targetIndex(t),point=t.type==='TextTier',mark=t.items[j]
+  if(!point&&!j)return ctx.message('Select the interval to the right of the boundary to move.')
+  const button=root.querySelector('[data-act=zero]')
+  button.disabled=true
+  try{
+   const r=await ctx.query(sound,'Get nearest zero crossing: 1, '+(mark.time??mark.a))
+   if(sound!==ctx.sound()||revision!==sound.revision||t!==current()||raw!==text||drag||j!==targetIndex(t))return
+   const at=parseFloat(r.info)
+   const min=point?(t.items[j-1]?.time??g.xmin):t.items[j-1].a
+   const max=point?(t.items[j+1]?.time??g.xmax):mark.b
+   if(!(at>min&&at<max))return ctx.message('No usable zero crossing between adjacent marks.')
+   if(at!==(mark.time??mark.a))change(()=>{
+    ii=j
+    if(point)mark.time=at
+    else t.items[j-1].b=mark.a=at
+   })
+   ii=j;selectItem();draw()
+  }catch(e){ctx.message(e.message,true)}
+  finally{button.disabled=false}
+ }
+ root.addEventListener('click',e=>{let action=e.target.dataset.act;if(!action)return;if(action==='new'){let s=ctx.sound();if(!s){ctx.message('Select a sound first.');return}ctx.addGrid((s.name||'Sound')+' '+Date.now()+'.TextGrid',window.emptyGrid(s.duration));return}if(!g){ctx.message('Select a TextGrid first.');return}let t=current(),it=item(),v=ctx.view(),at=Math.max(g.xmin||0,Math.min(g.xmax,(v.a+v.b)/2));if(action==='undo')restore(undo,redo);else if(action==='redo')restore(redo,undo);else if(action==='long'||action==='short')ctx.download((ctx.grid()?.name||'grid').replace(/\.TextGrid$/i,'')+'.TextGrid',new Blob([serialize(g,action==='short')],{type:'text/plain;charset=utf-8'}));else if(action==='interval'||action==='point'){let name=prompt('Tier name',action==='point'?'points':'intervals');if(name!==null)change(()=>{g.tiers.push({name,type:action==='point'?'TextTier':'IntervalTier',items:action==='point'?[]:[{a:g.xmin||0,b:g.xmax,text:''}]});ti=g.tiers.length-1;ii=0})}else if(action==='rename'&&t){let n=prompt('Tier name',t.name);if(n!==null)change(()=>t.name=n)}else if(action==='removeTier'&&t){change(()=>{g.tiers.splice(ti,1);ti=Math.max(0,ti-1);ii=0})}else if(action==='apply'&&it){if(it.text!==input.value)change(()=>it.text=input.value);typing=false}else if(action==='add'&&t){if(t.type==='TextTier'){if(t.items.some(x=>Math.abs(x.time-at)<1e-6)){ctx.message('A point already exists here.');return}change(()=>{t.items.push({time:at,text:''});t.items.sort((a,b)=>a.time-b.time);ii=t.items.findIndex(x=>x.time===at)})}else{let j=t.items.findIndex(x=>at>x.a+1e-6&&at<x.b-1e-6);if(j<0){ctx.message('Place the cursor inside an interval.');return}change(()=>{let x=t.items[j];t.items.splice(j,1,{a:x.a,b:at,text:x.text},{a:at,b:x.b,text:''});ii=j+1})}}else if(action==='delete'&&t&&it)removeMark(t);else if(action==='zero'&&t&&it)snap(t)});
+ input.addEventListener('keydown',e=>{
+  if(e.isComposing||e.altKey)return
+  if(e.ctrlKey||e.metaKey){
+   if(e.key==='Enter'){
+    e.preventDefault()
+    const j=ii+(e.shiftKey?-1:1)
+    if(current()?.items[j]){choose(ti,j);input.select()}
+    else ctx.message(e.shiftKey?'First label on this tier.':'Last label on this tier.')
+   }else if(['z','y'].includes(e.key.toLowerCase())){
+    e.preventDefault()
+    if(e.key.toLowerCase()==='y'||e.shiftKey)restore(redo,undo)
+    else restore(undo,redo)
+   }
+  }else if(e.key==='Enter')input.parentElement.querySelector('[data-act=apply]').click()
+ })
+ root.querySelector('input[type=file]').addEventListener('change',async e=>{
+  const f=e.target.files[0]
+  if(!f)return
+  try{
+   const text=await f.text()
+   parse(text)
+   await ctx.importGrid(f.name,text)
+  }catch(err){ctx.message('Could not import TextGrid: '+err.message)}
+  e.target.value=''
+ })
  const groups=[
   ['Plosives','p b t d ʈ ɖ c ɟ k ɡ q ɢ ʔ'],
   ['Nasals','m ɱ n ɳ ɲ ŋ ɴ'],
@@ -82,17 +211,38 @@ window.gridUI=function(root,ctx){
  let typing=false;
  input.addEventListener('input',()=>{
   const it=item();if(!it||it.text===input.value)return;
-  if(!typing){undo.push(clone(g));if(undo.length>100)undo.shift();redo=[];typing=true}
+  if(!typing){remember();typing=true}
   const a=input.selectionStart,b=input.selectionEnd;
   it.text=input.value;save();draw();input.setSelectionRange(a,b);
  });
  input.addEventListener('blur',()=>{typing=false});
  function togglePalette(){palette.open=!palette.open;if(palette.open){input.focus();palette.scrollIntoView({block:'nearest'})}else if(document.activeElement===search)input.focus()}
- function choose(k,j){
-  if(!g||!g.tiers[k])return false;
-  ti=k;ii=Math.max(0,Math.min(j,(current().items.length||1)-1));
-  const t=current(),it=item();if(it)ctx.select(t.type==='TextTier'?it.time:it.a,t.type==='TextTier'?it.time:it.b);
-  draw();return true;
+ function choose(k,j,reveal=true){
+  if(!g?.tiers[k])return false
+  typing=false
+  ti=k;ii=Math.max(0,Math.min(j,(current().items.length||1)-1))
+  selectItem(reveal)
+  draw();return true
+ }
+ function chooseTier(k){
+  const t=g?.tiers[k]
+  if(!t)return false
+  const time=ctx.view().a
+  let j=0
+  if(t.type==='TextTier'){
+   for(let n=1;n<t.items.length;n++)
+    if(Math.abs(t.items[n].time-time)<Math.abs(t.items[j].time-time))j=n
+  }else{
+   j=t.items.findIndex(it=>it.b>time)
+   if(j<0)j=t.items.length-1
+  }
+  return choose(k,j)
+ }
+ window.gridChoose=choose
+ window.gridSetLabel=(k,j,text)=>{
+  if(!g?.tiers[k]?.items[j])return
+  choose(k,j,false)
+  if(item().text!==text)change(()=>{item().text=text})
  }
  window.gridKey=function(action){
   if(action==='ipa'){togglePalette();return true}
@@ -101,12 +251,12 @@ window.gridUI=function(root,ctx){
   if(action==='delete'){root.querySelector('[data-act=delete]').click();return true}
   if(action==='previous'||action==='prev')return choose(ti,ii-1);
   if(action==='next')return choose(ti,ii+1);
-  if(action==='up')return choose(ti-1,ii);
-  if(action==='down')return choose(ti+1,ii);
+  if(action==='up')return chooseTier(ti-1);
+  if(action==='down')return chooseTier(ti+1);
   if(action==='apply'){input.parentElement.querySelector('[data-act=apply]').click();return true}
   return false;
  };
- return function refresh(){let obj=ctx.grid();if(!obj){g=null;id=null;raw=null;draw();return}if(obj.id!==id||obj.text!==raw){try{g=parse(obj.text);id=obj.id;raw=obj.text;ti=0;ii=0;undo=[];redo=[]}catch(e){g=null;ctx.message('Could not read TextGrid: '+e.message)}}draw()};
+ return function refresh(){let obj=ctx.grid();if(!obj){g=null;id=null;raw=null;drag=null;typing=false;undo=[];redo=[];draw();return}if(obj.id!==id||obj.text!==raw){try{g=parse(obj.text);id=obj.id;raw=obj.text;ti=0;ii=0;drag=null;typing=false;undo=[];redo=[]}catch(e){g=null;ctx.message('Could not read TextGrid: '+e.message)}}draw()};
 };
 })();
 
