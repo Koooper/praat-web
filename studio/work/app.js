@@ -30,9 +30,9 @@ function addGrid(name,text){
  if(!o){o={id:++seq,type:'TextGrid',soundId:sound?.id,name:unique(name)};objects.push(o)}
  o.text=text;o.bytes=encode(text);grid=o;focus=o;selected=new Set([o.id]);list();refreshGrid()
 }
-function select(a,b){
+function select(a,b,fromGrid=false){
  let max=sound?.duration||view.end
- view.a=Math.max(0,Math.min(a,max));view.b=Math.max(view.a,Math.min(b,max));graph.mark();measureMode()
+ view.a=Math.max(0,Math.min(a,max));view.b=Math.max(view.a,Math.min(b,max));graph.mark();if(grid&&!fromGrid)gridRefresh.followSelection();measureMode()
 }
 const ctx={sound:()=>sound,grid:()=>grid,view:()=>({...view}),select,reveal,importGrid,hasName,download,run,result,message,addGrid,query:(o,cmd)=>runJob(cmd,[o])}
 const graph=graphUI(ctx),gridRefresh=gridUI($('grid'),ctx),synthRefresh=synthesisUI($('synthesis'),ctx),toolsRefresh=gridTools($('tools'),ctx),plotRefresh=objectPlot($('plot'),ctx)

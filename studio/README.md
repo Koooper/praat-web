@@ -26,7 +26,7 @@ The active waveform stays available when an analysis object is selected. Ctrl, C
 
 ## Annotation, figures and synthesis
 
-Create a TextGrid, click the waveform and choose Add boundary / point. Select an interval and press Enter in its label field. Drag boundaries or points. Select a tier by clicking its name. The annotation table supports filtering, CSV export and extraction of labeled intervals. Long and short text formats are available.
+Create a TextGrid, click the waveform and choose **Add boundary** or **Add point**. Type a label and use the arrows beside it to switch items. Moving the cursor updates the active interval. Labeling, deletion and snapping are disabled when the selection spans intervals or misses a point. Drag boundaries or points. Select a tier by clicking its name. The annotation table supports filtering, CSV export and extraction of labeled intervals. Long and short text formats are available.
 
 Picture exports the visible range, layers and displayed tiers. Wait for the Praat Gaussian indicator before exporting a native spectrogram. The SVG includes raster spectrogram data and vector paths, markers and labels. PNG is 3000 pixels wide. Print uses the browser's print dialog.
 

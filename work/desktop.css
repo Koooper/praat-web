@@ -69,3 +69,14 @@ body :is(header,.menus,.pop,.cap) button:focus-visible{outline:2px solid #0866ad
  #actions button{overflow-wrap:anywhere}
 }
 
+/* The timeline controls stay within the editor at every window size. */
+#zoomBar{display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-width:0;max-width:100%;box-sizing:border-box}
+#zoomBar button{padding:3px 8px!important;min-width:0}
+#zoomBar #pan{flex:1 1 70px;min-width:0;width:auto;padding:0!important;box-sizing:border-box}
+@media(max-width:600px){
+ #zoomBar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ #zoomBar button{min-height:32px;padding:3px 2px!important;white-space:normal;line-height:1.15}
+ #zoomBar #pan{grid-column:1/-1;order:1;width:100%;height:32px;margin:0}
+ #zoomBar #play,#zoomBar #visible{order:2}
+}
+

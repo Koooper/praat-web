@@ -110,6 +110,7 @@ function graphUI(ctx){
   $('time').textContent=v.a===v.b?'Cursor '+v.a.toFixed(4)+' s':'Interval '+v.a.toFixed(4)+' – '+v.b.toFixed(4)+' s   ·   Δ '+(v.b-v.a).toFixed(4)+' s'
  }
  const surface=$('surface')
+ fitEditorAxes(surface)
  function mouse(e){
   const box=surface.getBoundingClientRect(),v=ctx.view()
   return v.start+clamp(((e.clientX-box.left)*1000/box.width-65)/911,0,1)*(v.end-v.start)

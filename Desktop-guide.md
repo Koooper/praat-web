@@ -98,7 +98,7 @@ The desktop bundle includes Santiago Barreda’s [FastTrack](https://github.com/
 
 For automatic pairing, use matching filename stems and time domains. For different names, select one Sound and one TextGrid and choose **Pair & edit**. A grid can also open alone.
 
-Click at a time and press Enter to add a boundary or point. In the label field use Ctrl+Enter to advance and Ctrl+Shift+Enter to go back. Ctrl+Alt+K toggles the IPA keyboard. Search by Unicode name, symbol or Praat code. Click to insert at the caret or replace the highlighted text. Type a backslash followed by sw for schwa. Outside the field, Shift+arrows move between tiers and intervals. Switching tiers follows the selection start.
+Click the waveform, then press Enter or choose **Add boundary** or **Add point**. The label field follows the cursor on the active tier. The arrows beside the label move to the previous or next item. The item number and total appear alongside the tier name. A selection spanning multiple intervals disables labeling, deletion and snapping. On point tiers, select a point to edit it. In the label field use Ctrl+Enter to advance and Ctrl+Shift+Enter to go back. Ctrl+Alt+K toggles the IPA keyboard. Search by Unicode name, symbol or Praat code. Click to insert at the caret or replace the highlighted text. Type a backslash followed by sw for schwa. Outside the field, Shift+arrows move between tiers and intervals. Switching tiers follows the selection start.
 
 Select a boundary directly or choose the interval to its right. Deleting joins both labels in order. **Snap to zero crossing** moves the boundary or point to the nearest usable crossing on channel 1. Undo restores the edit and selection. Export long or short TextGrid from the editor.
 

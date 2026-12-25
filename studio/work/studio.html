@@ -20,7 +20,13 @@ nav{gap:4px;border-bottom:1px solid var(--line);margin:12px 0}nav button{border:
 #workbench{min-width:0}a{color:#086b60}footer{padding:0 2.3vw 25px;color:#516d69;font-size:12px}hr{border:0;border-top:1px solid var(--line);margin:12px 0}#objText{width:100%;min-height:240px;font-family:monospace}#preview svg{max-width:100%;height:auto}#meter{accent-color:#ec8068}
 @media(max-width:850px){main{grid-template-columns:1fr}aside{width:100%;display:grid;grid-template-columns:1fr 1fr}#list{max-height:150px}#info{max-height:160px}nav button{padding:8px}#layers{gap:6px}header{gap:12px}}
 @media(max-width:520px){aside{display:block}aside .card{margin-bottom:6px}.card,#editor{padding:9px}#surface>svg{height:220px}}
-#analysis .grid label,#analysis .grid input,#analysis .grid select{min-width:0;width:100%}#analysis .grid{align-items:end}#analysis .grid input{width:100%}#tools{overflow:auto}#source{font-size:11px}#editor .spread .row{gap:5px}#infoTitle{overflow-wrap:anywhere;max-width:100%}#list button small{text-transform:uppercase;font-weight:600;margin-bottom:2px}#list button{font-size:14px}#plot .op:has(button:disabled) svg{display:none}@media print{body *{visibility:hidden}#preview,#preview *{visibility:visible}#preview{position:absolute;left:0;top:0;width:100%}}</style></head><body>
+#analysis .grid label,#analysis .grid input,#analysis .grid select{min-width:0;width:100%}#analysis .grid{align-items:end}#analysis .grid input{width:100%}#tools{overflow:auto}#source{font-size:11px}#editor .spread .row{gap:5px}#infoTitle{overflow-wrap:anywhere;max-width:100%}#list button small{text-transform:uppercase;font-weight:600;margin-bottom:2px}#list button{font-size:14px}#plot .op:has(button:disabled) svg{display:none}@media print{body *{visibility:hidden}#preview,#preview *{visibility:visible}#preview{position:absolute;left:0;top:0;width:100%}}</style><style>
+#editor #grid .tg{display:flex;flex-direction:column}
+#editor .tg>svg{order:-3}
+#editor .tg>.edit{order:-2}
+#editor .tg>.ipa-palette{order:-1}
+#editor .tg>.status{margin-top:6px}
+</style></head><body>
 <header><div class="row"><svg viewBox="0 0 42 32" stroke="#8be6c7" stroke-width="3" stroke-linecap="round"><path d="M2 14v5M8 9v14M14 2v28M20 10v12M26 6v20M32 12v8M38 14v4"/></svg><h1>Praat</h1><small class="tag">Phonetics studio</small></div>
 <div class="row"><small id="status">Starting engine</small><button id="cancel" hidden>Stop task</button><meter id="meter" hidden></meter><button id="rec">● Record</button><button id="open">＋ Open files</button><input type="file" id="upload" multiple hidden><button id="project">Save session</button></div></header>
 <div id="msg" role="status">Everything runs locally. Drop files here or try the sample.</div>

@@ -2,9 +2,12 @@ function control(id,text,fn){const b=button(text,fn);b.id=id;return b}
 const zoomBar=el('div'),bars=el('div')
 zoomBar.id='zoomBar';bars.id='bars'
 mount(bars,control('selectionPlay','',()=>play()),control('windowPlay','',()=>play(true)),control('duration','',()=>sound&&playPart(0,sound.duration)))
-for(const [id,name] of [['all','all'],['plus','in'],['minus','out'],['zoom','sel']]){$(id).textContent=name;zoomBar.append($(id))}
-mount(zoomBar,button('bak',back),$('pan'),$('play'),$('visible'))
+function labelTransport(b,label,name){b.textContent=label;b.title=name;b.setAttribute('aria-label',name);return b}
+for(const [id,label,name] of [['all','All','Show entire sound'],['plus','Zoom in','Zoom in'],['minus','Zoom out','Zoom out'],['zoom','Zoom selection','Zoom to selection']])zoomBar.append(labelTransport($(id),label,name))
+const backButton=labelTransport(control('bak','Back',back),'Back','Previous view')
+mount(zoomBar,backButton,$('pan'),$('play'),$('visible'))
 $('grid').after(bars,zoomBar)
+$('visible').title='Play visible window'
 const winMenu=()=>[...Object.keys(wins).map(id=>[wins[id].querySelector('strong').textContent,()=>bring(id)]),[],['Detach this window',()=>popout(front)],['Close',()=>closeWindow(front)]]
 const help=[['Keyboard shortcuts...',()=>bring('prefs')],['Praat manual',()=>window.open('https://www.fon.hum.uva.nl/praat/manual/Intro.html','_blank','noopener')],['About Praat',()=>showInfo('About','Praat browser desktop\nPraat by Paul Boersma and David Weenink\nPraat 7.0.04beta1 (WASM) · GPL v3 or later')]]
 const files=[['Read from file...',tap('open')],['Open Praat script...',tap('open')],['Open session...',tap('open')]]

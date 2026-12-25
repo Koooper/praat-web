@@ -91,6 +91,29 @@ async function test() {
       name:'other.TextGrid',mimeType:'text/plain',buffer:Buffer.from(await page.evaluate(()=>emptyGrid(2)))
     })
     await page.waitForFunction(()=>window.imported==='other.TextGrid')
+    await page.setViewportSize({width:390,height:700})
+    // Wait for ResizeObserver to lay out the tiers at the new width.
+    await page.waitForFunction(()=>{
+      const svg=document.querySelector('svg')
+      return svg.clientWidth<400&&Math.abs(svg.clientHeight-3*46)<=1
+    })
+    const narrow = await page.evaluate(()=>{
+      const svg=document.querySelector('svg'),box=svg.getBoundingClientRect()
+      const labels=[...svg.querySelectorAll('.grid-label')]
+      return {box:{width:box.width,height:box.height},viewBox:svg.getAttribute('viewBox'),labels:labels.map(n=>({name:n.getAttribute('aria-label'),title:n.querySelector('title')?.textContent,width:n.getBoundingClientRect().width,font:getComputedStyle(n).fontSize})),hit:svg.querySelector('line[stroke="transparent"]').getAttribute('stroke-width')}
+    })
+    assert.equal(narrow.viewBox,'0 0 1000 192')
+    assert(narrow.box.height>=132)
+    assert.equal(narrow.labels.find(x=>x.name==='phones').title,'phones')
+    assert(narrow.labels.find(x=>x.name==='phones').width<=narrow.box.width*55/1000)
+    assert(parseFloat(narrow.hit)*narrow.box.width/1000>=43)
+    const hit=page.locator('svg line[stroke="transparent"]').first()
+    const hitBox=await hit.boundingBox()
+    await page.mouse.move(hitBox.x+hitBox.width/2,hitBox.y+hitBox.height/2)
+    await page.mouse.down()
+    await page.mouse.move(hitBox.x+hitBox.width/2+20,hitBox.y+hitBox.height/2)
+    await page.mouse.up()
+    assert((await page.evaluate(()=>read().tiers[0].items[1].a))>.5)
     assert.deepEqual(errors,[])
     console.log('PASS TextGrid tier alignment, keyboard labels, merge, undo/redo, zero crossing, drag and import')
   } finally { await browser.close() }
