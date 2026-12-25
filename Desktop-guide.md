@@ -16,9 +16,29 @@ Objects and Picture open independently. Drag a title bar, resize from the lower-
 
 Under **New → Recording settings…**, choose a microphone and preview the next filename. A pattern such as `{speaker}_{session}_{date}_{take}` increments the take number automatically. You can also use `{time}`. The browser remembers these settings, including speaker and session names. Use coded identifiers on shared computers.
 
-Echo cancellation, noise suppression and automatic gain are requested off by default. The recording dialog shows what the device reports. The peak warning defaults to −3 dBFS and does not change microphone gain. Recent peaks lists the last 12 takes in this tab. If the microphone disconnects, audio already captured is retained where available.
+The defaults are mono mix, browser sample rate and 16-bit PCM. Choose 24-bit PCM or a specific output rate if needed. Left only, right only and stereo require a verified two-channel input. The recording dialog shows requested and reported device settings separately from the WAV format. The browser may convert the device rate to the audio context rate.
 
-**Stop and add to Objects** keeps a mono WAV in the workspace. Use Save to download it.
+Echo cancellation, noise suppression and automatic gain are requested off by default. Optionally check levels before starting capture. The peak warning defaults to −3 dBFS and does not change microphone gain. Recent peaks lists the last 12 takes in this tab. If the microphone disconnects, audio already captured is retained where available.
+
+**Stop and add to Objects** keeps the WAV in the workspace. Use Save to download it.
+
+### Microphone gain
+
+Enable **Check levels before recording** and leave **Automatic gain** off. Speak at the loudest level you expect. Stereo takes show separate left and right meters. Choose **Reset peaks** after an adjustment. **Start recording** clears the meters and starts a fresh take. Audio from the level check stays out of the WAV.
+
+**Input volume** appears when the browser reports an adjustable range and a current value. The recorder requests the selected value and reads back the result. The browser cannot confirm whether the adjustment happens in hardware. If the control is unavailable, use your audio interface or system input settings.
+
+On Windows, run `npm run mic:gain` from the project folder to open the [microphone gain panel](tools/MicrophoneGainPanel.ps1). Select your recording device, note its current level and choose a new value in dB. **Apply gain** is available only when the device reports hardware volume support. The panel reads back the actual setting, which may round to the nearest supported step. **Refresh** reloads devices and levels.
+
+For command-line use, run the [PowerShell helper](tools/MicrophoneGain.ps1) from the project folder to list active inputs. Match the microphone by name and copy its full Windows device ID. Browser device IDs are different.
+
+    .\tools\MicrophoneGain.ps1
+
+For a dry run, replace the quoted ID and choose a dB value within the device's reported range. The value below is an example.
+
+    .\tools\MicrophoneGain.ps1 -DeviceId 'paste the full Windows device ID here' -Decibels -12 -WhatIf
+
+Remove `-WhatIf` to apply the change. This changes the Windows capture level for other applications too. Note the original setting so you can restore it. The helper reports the resulting level and refuses software-only endpoints. Windows endpoint dB and the recorder's dBFS peaks use different scales. Recheck the meters before recording.
 
 ## Objects and editing
 

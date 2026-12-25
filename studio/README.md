@@ -4,11 +4,13 @@ Open outputs/Praat.html in desktop Chrome. The page includes the Praat engine an
 
 ## Working with sounds
 
+For manual gain, turn off automatic gain and enable **Check levels before recording**. See [Microphone gain](../Desktop-guide.md#microphone-gain) for browser controls, stereo meters and the optional Windows hardware tool.
+
 Use **Log only** or **Ctrl+Alt+L** to collect measurements while labeling. Open **Measurements** for CSV export. Sessions and recovery include the log. See [Repeated measurements](../Desktop-guide.md#repeated-measurements) for annotation context, boundary playback and analysis presets.
 
-Open or drop a WAV, or use Record and allow microphone access. The recording controls allow cancellation or saving as a mono WAV. Use headphones during recording. Microphone availability depends on the browser, the security context, OS settings and input device. If a browser refuses capture from a local file, serve the outputs directory on localhost.
+Open or drop a WAV, or use Record and allow microphone access. The recording controls allow cancellation or saving a WAV. Use headphones during recording. Microphone availability depends on the browser, the security context, OS settings and input device. If a browser refuses capture from a local file, serve the outputs directory on localhost.
 
-Open **Recording settings…** beside Record to select the input, set a naming pattern, request microphone processing options and choose a peak warning threshold. Stop adds a take to Objects. Save downloads it. See the [recording guide](../Desktop-guide.md#recording-takes).
+Open **Recording settings…** beside Record to select the input, set a naming pattern, request microphone processing options and choose a peak warning threshold. Defaults are mono mix, browser rate and 16-bit PCM. You can select 24-bit PCM, an output rate or routing from a verified stereo input. The dialog displays requested and reported settings separately from the WAV format. The browser may convert the device rate to the audio context rate. Enable the optional level check to monitor silently before capture. Stop adds a take to Objects. Save downloads it. See the [recording guide](../Desktop-guide.md#recording-takes).
 
 Click for a cursor or drag four pixels for a selection. Shift-drag selects smaller intervals. **Cursor at midpoint** collapses the selected range. Space toggles playback outside form controls. Zoom selection and the horizontal slider control the view. Measure queries Praat for pitch, intensity and formants. An interval also gives RMS. The sound editing controls produce new 16-bit PCM WAVs. The original stays in Objects. Waveform and spectrogram display channel one.
 

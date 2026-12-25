@@ -10,9 +10,9 @@ Select objects in the desktop and choose **Native commands…** to search Praat�
 
 Both interfaces offer local IndexedDB recovery and cancellable worker tasks. FastTrack reports completed candidates. To check the formant scores and CSV against a native build, run `node work/test-fasttrack-parity.mjs /path/to/praat_barren` from the repository root. The engine fork runs this comparison on the pinned web revision.
 
-## Recorder roadmap
+## Recorder controls
 
-> **Fieldwork note** — Aim for finer recording control than native Praat. Priorities include selectable channel routing, sample rate and format, input monitoring before capture, and hardware gain where devices expose it. Keep requested and actual device settings visible separately.
+The recorder defaults to mono mix, browser rate and 16-bit PCM. It supports left, right and stereo routing with verified two-channel input, selectable output rates and 24-bit PCM. Check levels before a take to see independent stereo meters and adjust input volume where the browser exposes it. The optional [Windows hardware gain tool](Desktop-guide.md#microphone-gain) works locally with compatible capture devices.
 
 ## Build
 
