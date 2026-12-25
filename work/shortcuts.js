@@ -29,6 +29,7 @@ function createShortcutManager(commands,{profile=()=> 'Praat',scopes=()=>['globa
  function handle(e,mouse){
   if(e.isComposing||e.key==='Process'||e.key==='Dead')return
   if(e.target.closest?.('dialog')&&!e.target.closest?.('#shortcutDialog'))return
+  if(e.target.closest?.('.pop')&&['Escape','ArrowDown','ArrowUp','Home','End','Tab'].includes(e.key))return
   if(mouse&&e.pointerType&&e.pointerType!=='mouse')return
   const k=chord(e,mouse)
   if(capture){

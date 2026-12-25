@@ -6,11 +6,23 @@ document.title='Praat'
 function el(tag,cls='',text=''){let n=document.createElement(tag);n.className=cls;n.textContent=text;return n}
 function button(text,fn){let n=el('button','',text);n.onclick=fn;return n}
 function mount(parent,...kids){parent.append(...kids);return parent}
-function dismiss(){popup?.remove();popup=null}
+function dismiss(restore=false){
+ if(!popup)return
+ const anchor=popup.opener
+ popup.remove();popup=null
+ anchor.setAttribute('aria-expanded','false')
+ if(restore)anchor.focus({preventScroll:true})
+}
+function placeWindow(win,x,y){
+ if(win.hidden||win.classList.contains('full')||win.ownerDocument!==document||innerWidth<800)return
+ win.style.left=Math.max(0,Math.min(innerWidth-win.offsetWidth,x))+'px'
+ win.style.top=Math.max(34,Math.min(innerHeight-60-win.offsetHeight,y))+'px'
+}
 function bring(id){
  if(front==='prefs'&&id!=='prefs')shortcutManager.cancel()
  let w=wins[id];if(!w)return
  wins[front]?.classList.remove('front');front=id;w.hidden=false;w.classList.add('front');w.style.zIndex=++z
+ placeWindow(w,w.offsetLeft,w.offsetTop)
  detached.get(id)?.focus()
 }
 function closeWindow(id){if(detached.has(id))reattach(id);wins[id].hidden=true;const top=Object.keys(wins).filter(k=>!wins[k].hidden).sort((a,b)=>wins[b].style.zIndex-wins[a].style.zIndex)[0];if(top)bring(top)}
@@ -33,14 +45,14 @@ function frame(id,title,x,y,w,h,...nodes){
  const win=wins[id]=el('div','win'),cap=el('div','cap'),menus=el('div','menus'),body=el('div','body')
  win.hidden=true;win.id=id+'Win';win.style.cssText='left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px'
  win.onpointerdown=()=>bring(id)
- const maximize=()=>win.classList.toggle('full')
+ const maximize=()=>{win.classList.toggle('full');placeWindow(win,win.offsetLeft,win.offsetTop)}
  mount(cap,el('i','','P'),el('strong','',title),button('↗',()=>popout(id)),button('–',()=>closeWindow(id)),button('□',maximize),button('×',()=>closeWindow(id)))
  cap.querySelector('button').title='Detach into a separate browser window'
  cap.ondblclick=e=>{if(!e.target.closest('button'))maximize()}
  cap.onpointerdown=e=>{
-  if(e.target.closest('button')||win.classList.contains('full'))return
+  if(innerWidth<800||e.target.closest('button')||win.classList.contains('full'))return
   let dx=e.clientX-win.offsetLeft,dy=e.clientY-win.offsetTop;cap.setPointerCapture(e.pointerId)
-  cap.onpointermove=e=>{win.style.left=Math.max(0,Math.min(innerWidth-125,e.clientX-dx))+'px';win.style.top=Math.max(34,Math.min(innerHeight-65,e.clientY-dy))+'px'}
+  cap.onpointermove=e=>placeWindow(win,e.clientX-dx,e.clientY-dy)
   cap.onlostpointercapture=()=>cap.onpointermove=null
  }
  mount(win,cap,menus,mount(body,...nodes));document.body.append(win);return body
@@ -85,13 +97,25 @@ function editSelected(){
 function menu(anchor,items){
  dismiss();const d=anchor.ownerDocument,box=anchor.getBoundingClientRect()
  popup=el('div','pop');d.body.append(popup)
+ popup.opener=anchor
+ anchor.setAttribute('aria-expanded','true')
  for(let [label,fn,hint] of items){
   if(!label){popup.append(el('hr'));continue}
-  const b=button(label,()=>{dismiss();fn()});if(hint)b.append(el('small','',hint));popup.append(b)
+  const b=button(label,()=>{dismiss(true);fn()});if(hint)b.append(el('small','',hint));popup.append(b)
  }
  let x=box.left,y=box.bottom
  popup.style.left=Math.max(0,Math.min(x,d.defaultView.innerWidth-popup.offsetWidth-4))+'px'
  popup.style.top=Math.max(0,Math.min(y,d.defaultView.innerHeight-popup.offsetHeight-4))+'px'
+ const entries=[...popup.querySelectorAll('button')]
+ popup.onkeydown=e=>{
+  if(e.key==='Tab'){dismiss(true);return}
+  if(!['Escape','ArrowDown','ArrowUp','Home','End'].includes(e.key))return
+  e.preventDefault();e.stopPropagation()
+  if(e.key==='Escape')return dismiss(true)
+  const next=entries.indexOf(d.activeElement)+(e.key==='ArrowUp'?-1:1)
+  entries[e.key==='Home'?0:e.key==='End'?entries.length-1:(next+entries.length)%entries.length]?.focus()
+ }
+ entries[0]?.focus({preventScroll:true})
 }
 function outside(e){if(!popup?.contains(e.target))dismiss()}
 document.addEventListener('pointerdown',outside,true)

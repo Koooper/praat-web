@@ -36,34 +36,65 @@ window.recordUI = function(ctx) {
   return {name,take:copy.take}
  }
  const history=[]
+ const style=document.createElement('style')
+ style.textContent=`
+ dialog.recorder{box-sizing:border-box;background:#f5f7f8;color:#162b39;padding:16px;width:min(510px,96vw);max-height:94dvh;border:1px solid #708695;border-radius:7px;overflow-wrap:anywhere;box-shadow:0 8px 32px #10263838;font:14px/1.4 "Segoe UI",sans-serif}
+ dialog.recorder::backdrop{background:#132c4140}
+ .recorder h2{font-size:18px;margin:0 0 6px}
+ .recorder form,.recorder section{display:grid;gap:9px;grid-template-columns:minmax(0,1fr)}
+ .recorder section{background:white;padding:12px;border:1px solid #d5dee4;border-radius:5px}
+ .recorder h3{font-size:14px;color:#294e65;margin:0}
+ .recorder :is(select,input,button){max-width:100%;box-sizing:border-box;min-width:0}
+ .recorder :is(select,input:not([type=checkbox])){width:100%;display:block;margin-top:3px}
+ .recorder :is(select,button){min-height:34px;white-space:normal}
+ .recorder .rec-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr));gap:8px}
+ .recorder small{display:block;font-size:12px;color:#425869}
+ .recorder small:empty{display:none}
+ .recorder .rec-footer{position:sticky;bottom:-16px;background:#f5f7f8;border-top:1px solid #c4d0d8;padding:10px 0 14px;margin-bottom:-14px}
+ .recorder .rec-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+ dialog.recorder button.rec-primary{background:#135575!important;color:white!important;border-color:#135575!important;font-weight:600!important}
+ dialog.recorder button.rec-primary:hover{background:#0a3950!important}
+ .recorder [data-preview],.recorder [data-name]{display:block;overflow:auto;max-height:3em;font-weight:600}
+ .recorder .rec-track{display:grid;grid-template-columns:48px 1fr;align-items:center}
+ .recorder meter{width:100%;height:22px}
+ .recorder [data-level]{font-variant-numeric:tabular-nums;margin:4px 0}
+ .recorder [data-monitor],.recorder details{margin-top:10px}
+ .recorder summary{cursor:pointer;color:#18536e;font-weight:600}
+ .recorder [data-confirm]{color:#952a20;padding:8px 0}
+ .recorder [data-phase]{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
+ .recorder [data-phase].recording{color:#a02620}
+ .recorder [data-format]{margin:3px 0 10px;color:#40596b}
+ .recorder :focus-visible{outline:2px solid #176b9b;outline-offset:1px}
+ `
+ document.head.append(style)
  function panel(label){
   const d=document.createElement('dialog')
   d.setAttribute('aria-label',label)
-  d.style.cssText='background:#f3f3f3;color:#111;padding:15px;width:min(440px,95vw);border:1px solid #425b77;border-radius:5px;overflow-wrap:anywhere;box-shadow:0 6px 20px #0003'
+  d.className='recorder'
   d.onclose=()=>d.remove()
   document.body.append(d)
   return d
  }
  settings.onclick=()=>{
   const d=panel('Recording settings')
-  d.innerHTML='<form style="display:grid;gap:8px"><h2>Recording settings</h2>'+
+  d.innerHTML='<form><h2>Recording settings</h2><section><h3>Input &amp; format</h3>'+
     '<label>Microphone <select name="device" style="width:100%"></select></label>'+
     '<button type="button" data-refresh>Allow access and refresh inputs</button><small role="status"></small>'+
-    '<label>Channels <select name="route"><option value="mix">Mono mix</option><option value="left">Left only</option><option value="right">Right only</option><option value="stereo">Stereo</option></select></label>'+
+    '<div class="rec-fields"><label>Channels <select name="route"><option value="mix">Mono mix</option><option value="left">Left only</option><option value="right">Right only</option><option value="stereo">Stereo</option></select></label>'+
     '<label>Sample rate <select name="rate"><option value="">Browser default</option>'+[16000,22050,44100,48000,96000].map(n=>'<option value="'+n+'">'+n+' Hz</option>').join('')+'</select></label>'+
-    '<label>WAV format <select name="bits"><option value="16">16-bit PCM</option><option value="24">24-bit PCM</option></select></label>'+
+    '<label>WAV format <select name="bits"><option value="16">16-bit PCM</option><option value="24">24-bit PCM</option></select></label></div></section>'+
+    '<section><h3>Levels &amp; processing</h3>'+
     '<label><input type="checkbox" name="monitor"> Check levels before recording</label>'+
-    '<small>Check levels to adjust input volume where available. For hardware gain, use your interface or the Windows MicrophoneGain tool.</small>'+
+    '<small>Preview the meters and adjust input volume where supported.</small>'+
     Object.entries(processing).map(([k,label])=>'<label><input type="checkbox" name="'+k+'"> '+label+'</label>').join('')+
-    '<small>Requests depend on your browser and microphone. Check reported settings during recording.</small>'+
     '<label>Warn above (dBFS) <input name="threshold" type="number" min="-60" max="0" required></label>'+
-    '<small>This threshold changes the warning only. It does not adjust microphone gain.</small>'+
+    '<small>The warning does not change microphone gain.</small></section><section><h3>Take naming</h3>'+
     '<label>Filename pattern <input name="template" required maxlength="120" style="width:100%"></label>'+
     '<small>Use {speaker}, {session}, {date}, {time} and {take}. Names and settings stay in this browser.</small>'+
-    '<label>Speaker <input name="speaker" maxlength="48"></label><label>Session <input name="session" maxlength="48"></label>'+
-    '<label>Next take <input name="take" type="number" min="1" max="999999999" required></label>'+
-    '<strong data-preview></strong><div class="row"><button>Apply</button><button type="button" data-cancel>Cancel</button></div></form>'+
-    '<details><summary>Recent peaks in this tab</summary><div style="white-space:pre-line"></div></details>'
+    '<div class="rec-fields"><label>Speaker <input name="speaker" maxlength="48"></label><label>Session <input name="session" maxlength="48"></label>'+
+    '<label>Next take <input name="take" type="number" min="1" max="999999999" required></label></div></section>'+
+    '<details><summary>Recent peaks in this tab</summary><div style="white-space:pre-line"></div></details>'+
+    '<div class="rec-footer"><small>Next recording</small><strong data-preview></strong><div class="rec-actions"><button class="rec-primary">Apply</button><button type="button" data-cancel>Cancel</button></div></div></form>'
   const form=d.querySelector('form'),fields=form.elements,status=d.querySelector('[role=status]')
   const device=fields.device,refresh=d.querySelector('[data-refresh]')
   d.querySelector('details div').textContent=history.join('\n')||'No recordings yet.'
@@ -291,22 +322,40 @@ window.recordUI = function(ctx) {
    button.disabled=false
    d=panel('Recording controls')
    const names=channels===2?['Left','Right']:['Mono']
-   d.innerHTML='<h2></h2><p style="white-space:pre-line"></p>'+
-     names.map(label=>'<label style="display:block">'+label+' <meter data-channel="'+label.toLowerCase()+'" style="width:78%"></meter></label>').join('')+
-     '<div data-monitor><small role="status" data-gain-status></small> <button data-reset>Reset peaks</button></div>'+
-     '<p data-level></p><div class="row"><button data-stop>Stop and add to Objects</button><button data-cancel>Discard</button></div>'
-   d.querySelector('p').textContent=details
+   d.innerHTML='<h2 data-phase><span></span><time></time></h2><strong data-name></strong><div data-format></div><section>'+
+     names.map(label=>'<label class="rec-track">'+label+' <meter data-channel="'+label.toLowerCase()+'"></meter></label>').join('')+
+     '<div data-level></div></section>'+
+     '<div data-monitor><small role="status" data-gain-status></small></div>'+
+     '<details><summary>Input details</summary><div data-input style="white-space:pre-line"></div></details>'+
+     '<div class="rec-footer"><div data-confirm hidden>Discard this take? Recording continues until you choose.'+
+     '<div class="rec-actions"><button data-keep>Keep recording</button><button data-discard>Discard take</button></div></div>'+
+     '<div class="rec-actions"><button class="rec-primary" data-stop>Stop and add to Objects</button><button data-cancel>Discard…</button><button data-reset>Reset peaks</button></div></div>'
+   d.querySelector('[data-name]').textContent=name
+   function showDetails(){
+    const split=details.lastIndexOf('\nWAV')
+    d.querySelector('[data-format]').textContent=details.slice(split+1)
+    d.querySelector('[data-input]').textContent=details.slice(0,split)
+   }
+   showDetails()
    const meters=d.querySelectorAll('meter'),status=d.querySelector('[data-level]')
    meters.forEach(meter=>meter.high=warning)
    const stop=d.querySelector('[data-stop]')
    const monitor=d.querySelector('[data-monitor]')
+   const reset=d.querySelector('[data-reset]'),cancel=d.querySelector('[data-cancel]')
+   const confirm=d.querySelector('[data-confirm]'),phase=d.querySelector('[data-phase]')
+   function showPhase(){
+    phase.classList.toggle('recording',!monitoring)
+    phase.firstChild.textContent=monitoring?'Checking levels':'● Recording'
+    cancel.textContent=monitoring?'Cancel':'Discard…'
+    reset.hidden=!monitoring
+   }
+   showPhase()
    if(monitoring){
     stop.textContent='Start recording'
-    d.querySelector('[data-cancel]').textContent='Cancel'
-    monitor.querySelector('[data-reset]').onclick=()=>{resetLevels();update()}
+    reset.onclick=()=>{resetLevels();update()}
     setupVolume(monitor,track,constraints,stop,(reported,requested)=>{
      details=describe(reported,requested)
-     d.querySelector('p').textContent=details
+     showDetails()
      if(inputs===2&&reported.channelCount!==2){
       stop.disabled=true
       monitor.querySelector('small').textContent='Stereo input lost. Cancel and reconnect the microphone.'
@@ -326,14 +375,26 @@ window.recordUI = function(ctx) {
     monitor.remove()
     resetLevels()
     stop.textContent='Stop and add to Objects'
-    d.querySelector('[data-cancel]').textContent='Discard'
+    showPhase()
     update()
    }
-   d.querySelector('[data-cancel]').onclick=()=>finish('cancel')
-   d.oncancel=e=>{e.preventDefault();finish('stop')}
+   function keepRecording(){
+    confirm.hidden=true
+    cancel.hidden=false
+    stop.focus()
+   }
+   cancel.onclick=()=>{
+    if(monitoring)return finish('cancel')
+    confirm.hidden=false
+    cancel.hidden=true
+    d.querySelector('[data-keep]').focus()
+   }
+   d.querySelector('[data-keep]').onclick=keepRecording
+   d.querySelector('[data-discard]').onclick=()=>finish('cancel')
+   d.oncancel=e=>{e.preventDefault();if(!confirm.hidden)keepRecording();else finish('stop')}
    function update(){
     const s=Math.floor(count/rate)
-    d.querySelector('h2').textContent=monitoring?'Checking levels · '+name:'● '+name+' · '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
+    phase.lastChild.textContent=monitoring?'':String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')
     meters.forEach((meter,i)=>meter.value=levels[i])
     status.textContent=stats()
     status.style.color=Math.max(...peaks)>=warning?'#a11':'#222'

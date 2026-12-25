@@ -20,7 +20,7 @@ The defaults are mono mix, browser sample rate and 16-bit PCM. Choose 24-bit PCM
 
 Echo cancellation, noise suppression and automatic gain are requested off by default. Optionally check levels before starting capture. The peak warning defaults to −3 dBFS and does not change microphone gain. Recent peaks lists the last 12 takes in this tab. If the microphone disconnects, audio already captured is retained where available.
 
-**Stop and add to Objects** keeps the WAV in the workspace. Use Save to download it.
+**Input details** compares requested settings with what the microphone reports. The WAV format stays visible above the meters. **Stop and add to Objects** keeps the WAV in the workspace. Use Save to download it. **Discard…** asks for confirmation while recording continues. Choose **Keep recording** or press Escape to dismiss that question.
 
 ### Microphone gain
 

@@ -54,4 +54,18 @@ header #recordSettings,header #rec,header #open,header #project,header #meter{di
 header #status{white-space:normal;overflow-wrap:anywhere;flex:1;font-variant-numeric:tabular-nums}
 #msg{bottom:29px;right:205px}
 @media(max-width:700px){header>div:has(#status){bottom:30px;right:0}#msg{bottom:59px;right:0}}
+body :is(header,.menus,.pop,.cap) button:focus-visible{outline:2px solid #0866ad!important;outline-offset:-2px}
+.pop{max-width:100vw}
+.pop button{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:799px){
+ body:not(.detached) .win{left:0!important;top:34px!important;width:100vw!important;height:calc(100dvh - 94px - var(--message-height,40px))!important;max-height:none;resize:none}
+ body:not(.detached) .cap button:nth-last-child(2){display:none}
+}
+@media(max-width:420px){
+ #objectsWin .body{display:block}
+ #objLeft #list{flex:none;height:clamp(112px,30dvh,310px)}
+ #objectsWin #actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;padding-top:10px}
+ #actions hr{grid-column:1/-1}
+ #actions button{overflow-wrap:anywhere}
+}
 

@@ -27,7 +27,12 @@ dock.prepend(desk)
 $('open').textContent='Open…';$('rec').textContent='● Record';$('project').textContent='Save session…'
 $('msg').textContent='Open a file or create a demo sound. Double-click an object to edit. Use ↗ to detach a window.'
 $('grid').hidden=true
-function arrange(){if(innerWidth<800){for(let w of Object.values(wins)){w.style.left='0px';w.style.width='100vw'}}}
+function arrange(){
+ for(const w of Object.values(wins))placeWindow(w,w.offsetLeft,w.offsetTop)
+}
+new ResizeObserver(()=>{
+ document.body.style.setProperty('--message-height',$('msg').offsetHeight+'px')
+}).observe($('msg'))
 arrange();window.addEventListener('resize',arrange)
 bring('picture');bring('objects');boot();list();sync()
 
