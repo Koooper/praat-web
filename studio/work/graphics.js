@@ -45,15 +45,7 @@ function graphUI(ctx){
   if(!on('spect'))$('source').textContent='';const y0=on('wave')?126:10,y1=316,Y=f=>y1-f/top*(y1-y0)
   let out='<rect width="1000" height="350" fill="white"/>'
   if(on('wave')){
-   const mid=64,scale=51
-   out+='<rect x="65" y="10" width="911" height="108" fill="#f0f7f4"/><path stroke="#b7cec7" d="M65 64h911"/>'
-   let d='',step=(end-start)*rate/1800
-   for(let i=0;i<1800;i++){
-    let a=Math.floor(start*rate+i*step),b=Math.min(data.length,Math.floor(start*rate+(i+1)*step)),lo=data[a]||0,hi=lo
-    for(let j=a+1;j<b;j++){lo=Math.min(lo,data[j]);hi=Math.max(hi,data[j])}
-    d+=(i?'L':'M')+(65+i*911/1800).toFixed(2)+' '+(mid-hi*scale).toFixed(2)+(hi!==lo?'V'+(mid-lo*scale).toFixed(2):'')
-   }
-   out+='<path fill="none" stroke="#075950" stroke-width="1.2" d="'+d+'"/><text x="56" y="20" text-anchor="end">+1</text><text x="56" y="69" text-anchor="end">0</text><text x="56" y="116" text-anchor="end">−1</text>'
+   out+=waveformSvg(data,rate,start,end)
    if(on('pulses')&&tr)out+='<path stroke="#7848ac" opacity=".68" d="'+tr.pulses.filter(t=>t>=start&&t<=end).map(t=>'M'+x(t)+' 10v108').join('')+'"/>'
   }
   if(on('spect')){
